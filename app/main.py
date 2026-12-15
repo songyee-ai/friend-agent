@@ -28,7 +28,7 @@ from app.store.base import make_store
 from app.tools import CITIES
 
 settings = load_settings()  # 꼭 필요한 값이 없으면 여기서 종료한다
-tracing.setup()  # .env 를 읽은 뒤에 켠다. Langfuse 키가 없으면 계측을 끄고 앱은 그대로 돈다
+tracing.setup(settings)  # .env 를 읽은 뒤에 켠다. Langfuse 키가 없으면 계측을 끄고 앱은 그대로 돈다
 llm = make_llm(settings)
 store = make_store(settings)
 current_user = Auth(settings)
