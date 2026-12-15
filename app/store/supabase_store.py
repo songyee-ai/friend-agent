@@ -74,6 +74,11 @@ class SupabaseStore:
     def add_message(self, uid, role, content, meta=None):
         return self._message(self._insert("messages", {"user_id": uid, "role": role, "content": content, "meta": meta or {}}))
 
+    def get_message(self, uid, message_id):
+        # user_id 로 함께 거르므로 남의 메시지는 찾을 수 없다
+        rows = self._get("messages", user_id=f"eq.{uid}", id=f"eq.{message_id}", limit=1)
+        return self._message(rows[0]) if rows else None
+
     def recent_messages(self, uid, limit):
         rows = self._get("messages", user_id=f"eq.{uid}", order="id.desc", limit=limit)
         return [self._message(r) for r in reversed(rows)]

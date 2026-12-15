@@ -70,6 +70,11 @@ class ReportRequest(BaseModel):
     reason: str = ""
 
 
+class FeedbackRequest(BaseModel):
+    message_id: int
+    value: bool  # 좋아요 True, 별로예요 False
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
@@ -191,11 +196,29 @@ async def read_photo(photo: UploadFile, user: User = Depends(current_user)):
         raise HTTPException(500, str(error)) from error
 
 
+def own_reply(user, message_id):
+    """로그인한 사용자의 캐릭터 답인지 서버에서 확인한다. 남의 메시지 번호를 보내면 찾지 못한다."""
+    message = store.get_message(user.id, message_id)
+    if not message or message["role"] != "assistant":
+        raise HTTPException(404, "메시지를 찾을 수 없습니다.")
+    return message
+
+
 @app.post("/api/report")
 def report(req: ReportRequest, user: User = Depends(current_user)):
-    # 지금은 로그로만 남긴다. 관측 도구를 붙이면 그 도구의 점수로 보낸다.
-    log("WARNING", "부적절한 답변 신고", message_id=req.message_id, reason_length=len(req.reason))
-    return {"ok": True}
+    message = own_reply(user, req.message_id)
+    scored = tracing.score(message["meta"].get("trace_id"), "report", True, comment=req.reason)
+    log("WARNING", "부적절한 답변 신고", message_id=req.message_id, reason_length=len(req.reason), scored=scored)
+    return {"ok": True, "scored": scored}
+
+
+@app.post("/api/feedback")
+def feedback(req: FeedbackRequest, user: User = Depends(current_user)):
+    # 계측 전에 저장된 답은 트레이스 ID가 없어 점수를 붙이지 않는다(scored False)
+    message = own_reply(user, req.message_id)
+    scored = tracing.score(message["meta"].get("trace_id"), "user-feedback", req.value)
+    log("INFO", "답변 반응", message_id=req.message_id, value=req.value, scored=scored)
+    return {"ok": True, "scored": scored}
 
 
 # ── 기억, 약속, 내 데이터 ───────────────────────────────────────────

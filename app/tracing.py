@@ -155,6 +155,24 @@ def first_token(observation):
     update(observation, completion_start_time=datetime.now(timezone.utc))
 
 
+def current_trace_id():
+    """지금 열린 트레이스의 ID. 답을 저장할 때 meta 에 넣어, 나중에 화면의 반응을 이 트레이스의 점수로 붙인다."""
+    return _client.get_current_trace_id() if _client else None
+
+
+def score(trace_id, name, value, comment=None):
+    """트레이스에 BOOLEAN 점수를 붙이고 바로 내보낸다. 계측이 꺼져 있거나 트레이스 ID가 없으면 건너뛰고 False.
+
+    user-feedback: 좋아요 1, 별로예요 0 / report: 신고 1 (사유는 comment)
+    """
+    if not _client or not trace_id:
+        return False
+    _client.create_score(trace_id=trace_id, name=name, value=1 if value else 0, data_type="BOOLEAN",
+                         comment=comment or None, environment=_release["environment"])
+    _client.flush()
+    return True
+
+
 def flush():
     """버퍼에 모아 둔 기록을 지금 보낸다. Cloud Run은 응답 뒤 CPU를 거의 주지 않아 응답을 닫기 전에 부른다."""
     if _client is not None:
