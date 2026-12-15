@@ -5,6 +5,7 @@ LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY 가 없으면 계측을 끄고, 아래 
 
 관찰 단위(이름은 Langfuse 화면에서 거르고 묶는 기준이라 바꾸지 않는다)
 - chat-turn(트레이스): 메시지 한 턴. 사용자 메시지, 최종 답, 메시지 ID
+- load-context(span): 저장소에서 설정, 기억, 최근 대화를 불러오고 메시지를 저장한 시간. 개수만 남긴다
 - safety(span): 위기 표현 감지 여부
 - choose-tools(generation): 고른 도구, 확신도, 누가 정했는지(decided_by)
 - tool:<도구 이름>(span): 인자, 결과, 성공 여부
@@ -12,6 +13,13 @@ LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY 가 없으면 계측을 끄고, 아래 
 - memory-update(generation): 추가, 수정, 삭제한 기억
 - memory-summary(generation): 요약에 합친 메시지 수, 새 요약
 - greeting(트레이스): 먼저 말 걸기
+
+트레이스 속성(사용자, 세션, 환경, 버전, 태그)
+- user_id: 로그인으로 확인한 사용자 ID. 이메일은 넣지 않는다
+- session_id: 사용자 ID + 한국 날짜. 대화방이 없어서 한 사람의 하루치 대화를 한 세션으로 본다
+- environment: ENV(local, staging, production), version: Cloud Run 리비전(K_REVISION), 없으면 local
+- metadata: 커밋, 고른 도구, 확신도, 안전 응답 여부
+- tags: 고른 도구 이름, safety(안전 응답), clarify(되묻기), tool-failed(도구 실패)
 
 대화 원문은 남기되, 보내기 전에 전화번호, 이메일, 주민등록번호, 카드 번호, 계좌 번호, 비밀번호를 가린다(mask).
 서버 로그에는 여전히 원문을 남기지 않는다.
@@ -21,6 +29,7 @@ import os
 import re
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from app.logs import log
 from app.safety import SENSITIVE_PATTERNS
@@ -40,6 +49,7 @@ MASKS = [(RRN, "[주민등록번호]"), (CARD, "[카드번호]"), (PHONE, "[전�
          (EMAIL, "[이메일]")]
 
 _client = None
+_release = {"environment": "local", "version": "local", "commit": "local"}
 
 
 def mask_text(text):
@@ -59,9 +69,11 @@ def mask(*, data, **kwargs):
     return data
 
 
-def setup():
+def setup(settings=None):
     """앱이 시작할 때 한 번. .env 를 읽은 뒤(load_settings 뒤)에 불러야 키가 보인다."""
     global _client
+    if settings is not None:
+        _release.update(environment=settings.env, version=settings.revision, commit=settings.commit)
     public_key = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
     secret_key = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
     if not (public_key and secret_key):
@@ -88,6 +100,36 @@ def observe(name, as_type="span", **fields):
         return
     with _client.start_as_current_observation(name=name, as_type=as_type, **fields) as observation:
         yield observation
+
+
+def session_id(user_id):
+    """사용자 ID + 한국 날짜. 서버 시계(UTC)로 자르면 한국 오전 9시에 세션이 바뀌므로 한국 날짜로 계산한다."""
+    return f"{user_id}:{datetime.now(ZoneInfo('Asia/Seoul')):%Y-%m-%d}"
+
+
+@contextmanager
+def user_attributes(user_id):
+    """한 요청의 시작에서 한 번. 이 안에서 열리는 모든 관찰 단위에 사용자, 세션, 환경, 버전, 커밋을 붙인다."""
+    if _client is None:
+        yield
+        return
+    from langfuse import propagate_attributes
+
+    with propagate_attributes(user_id=user_id, session_id=session_id(user_id),
+                              environment=_release["environment"], version=_release["version"],
+                              metadata={"commit": _release["commit"]}):
+        yield
+
+
+def attributes(tags=None, metadata=None):
+    """턴 도중에 알게 된 태그와 metadata. 지금 열린 관찰 단위(chat-turn)와 그 뒤에 열리는 단계에 붙는다.
+    태그는 여러 번 붙이면 합쳐진다. 값은 200자 이하 문자열이어야 한다."""
+    if _client is None:
+        from contextlib import nullcontext
+        return nullcontext()
+    from langfuse import propagate_attributes
+
+    return propagate_attributes(tags=tags, metadata={k: str(v) for k, v in (metadata or {}).items()} or None)
 
 
 def update(observation, **fields):

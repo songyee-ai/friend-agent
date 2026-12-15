@@ -1,11 +1,12 @@
 """Langfuse 계측 테스트. 실제 Langfuse로 보내지 않고, 보낼 기록을 메모리에 받아서 본다."""
 import json
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import tracing
-from app.main import app
+from app.main import app, settings
 
 
 def test_mask_hides_personal_info():
@@ -27,6 +28,18 @@ def test_mask_keeps_other_values():
     assert tracing.mask(data=3) == 3
 
 
+def test_failed_tool_is_tagged(exported, monkeypatch):
+    from app import tools
+
+    def broken(args, ctx):
+        raise tools.httpx.ConnectError("down")
+
+    monkeypatch.setitem(tools.TOOLS["get_weather"], "run", broken)
+    TestClient(app).post("/api/chat", json={"message": "내일 서울 날씨 어때?"})
+    root = next(s for s in exported.get_finished_spans() if s.name == "chat-turn")
+    assert "tool-failed" in root.attributes.get("langfuse.trace.tags", ())
+
+
 def test_tracing_is_off_without_keys():
     assert not tracing.enabled()  # conftest 가 키를 비워 둔다
 
@@ -37,7 +50,8 @@ def exported(monkeypatch):
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
     exporter = InMemorySpanExporter()
-    client = Langfuse(public_key="pk-lf-test", secret_key="sk-lf-test", base_url="http://localhost:9",
+    # 같은 공개키로 다시 만들면 SDK가 처음 만든 클라이언트를 재사용하므로 테스트마다 다른 키를 쓴다
+    client = Langfuse(public_key=f"pk-lf-test-{uuid.uuid4()}", secret_key="sk-lf-test", base_url="http://localhost:9",
                       mask=tracing.mask, should_export_span=is_langfuse_span, span_exporter=exporter)
     monkeypatch.setattr(tracing, "_client", client)
     yield exporter
@@ -49,12 +63,17 @@ def test_one_chat_turn_is_one_trace(exported):
     assert r.status_code == 200
     spans = exported.get_finished_spans()
     names = [s.name for s in spans]
-    for name in ["chat-turn", "safety", "choose-tools", "tool:get_weather", "reply", "memory-update"]:
+    for name in ["chat-turn", "load-context", "safety", "choose-tools", "tool:get_weather", "reply", "memory-update"]:
         assert name in names, names
     # 스트리밍 중간에 컨텍스트가 끊기면 단계가 다른 트레이스로 갈라진다. 모두 같은 트레이스여야 한다.
     assert len({s.context.trace_id for s in spans}) == 1
     root = next(s for s in spans if s.name == "chat-turn")
     assert all(s.parent is not None for s in spans if s is not root)
+    # 속성: 사용자, 세션(사용자 ID + 한국 날짜), 환경, 태그
+    attrs = dict(root.attributes)
+    assert attrs.get("user.id") and attrs.get("session.id", "").startswith(attrs["user.id"] + ":")
+    assert "get_weather" in attrs.get("langfuse.trace.tags", ())
+    assert attrs.get("langfuse.environment") == settings.env  # 테스트에서는 test, 내 컴퓨터에서는 local
     # 보내는 기록에 전화번호 원문이 없어야 한다
     dumped = json.dumps([dict(s.attributes) for s in spans], ensure_ascii=False)
     assert "010-1234-5678" not in dumped and "[전화번호]" in dumped

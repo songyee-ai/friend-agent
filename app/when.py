@@ -90,6 +90,57 @@ def fix_year(value, now):
     return f"{now.year}{text[4:]}", True
 
 
+def fix_weekday(value, text, now):
+    """메시지에 'X요일'이 있는데 모델이 고른 날짜의 요일이 다르면, 코드가 계산한 날짜로 바꾼다. 바꿨으면 True.
+
+    모델은 [달력]을 받아도 요일을 틀리게 고르곤 한다('다음 주 토요일'을 목요일로). 날짜 계산은 코드가 맡는다.
+    요일이 맞으면 그대로 둔다('토요일'이 이번 주인지 다음 주인지는 모델의 판단을 따른다).
+    """
+    m = re.search(r"(다음\s*주\s*)?([월화수목금토일])요일", text or "")
+    d = re.match(r"(\d{4}-\d{2}-\d{2})", str(value or ""))
+    if not m or not d:
+        return value, False
+    target = WEEKDAYS.index(m.group(2))
+    try:
+        chosen = datetime.fromisoformat(d.group(1)).date()
+    except ValueError:
+        return value, False
+    if chosen.weekday() == target:
+        return value, False
+    offset = (7 - now.weekday()) + target if m.group(1) else (target - now.weekday()) % 7
+    expected = now.date() + timedelta(days=offset)
+    return expected.isoformat() + str(value)[10:], True
+
+
+def fix_date_label(text, message, now):
+    """기억 문장 속 'M월 D일(X)'의 날짜와 요일이 맞는지 코드가 확인한다. 고쳤으면 True.
+
+    기억 정리도 모델이 날짜를 계산해서 '12월 24일(토)'처럼 날짜와 요일이 어긋나게 쓰곤 한다(24일은 목요일).
+    - 사용자 메시지에 'X요일'이 있으면 그 요일로 코드가 계산한 날짜를 쓴다.
+    - 없으면 날짜를 믿고 요일만 실제 요일로 바꾼다.
+    """
+    m = re.search(r"(\d{1,2})월\s*(\d{1,2})일\s*\(([월화수목금토일])\)", text or "")
+    if not m:
+        return text, False
+    month, day = int(m.group(1)), int(m.group(2))
+    year = now.year if month >= now.month else now.year + 1
+    try:
+        written = datetime(year, month, day).date()
+    except ValueError:
+        return text, False
+    if WEEKDAYS[written.weekday()] == m.group(3):
+        return text, False
+    asked = re.search(r"(다음\s*주\s*)?([월화수목금토일])요일", message or "")
+    if asked:
+        target = WEEKDAYS.index(asked.group(2))
+        offset = (7 - now.weekday()) + target if asked.group(1) else (target - now.weekday()) % 7
+        right = now.date() + timedelta(days=offset)
+    else:
+        right = written
+    fixed = f"{right.month}월 {right.day}일({WEEKDAYS[right.weekday()]})"
+    return text[:m.start()] + fixed + text[m.end():], True
+
+
 def check_due(value, now):
     """모델이 준 ISO 시각을 검사한다. 과거이거나 1년보다 먼 시각은 거절한다."""
     try:

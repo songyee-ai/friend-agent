@@ -10,6 +10,7 @@
 
 결과는 이벤트(dict)로 하나씩 내보낸다. show_panel 이 꺼져 있으면(production) 개발용 이벤트는 아예 만들지 않는다.
 """
+from contextlib import ExitStack
 from datetime import timedelta
 
 from app import memory, tracing, when
@@ -24,7 +25,7 @@ GREETING_GAP = timedelta(hours=6)  # 마지막 대화 뒤 이만큼 지나면 �
 
 def system_prompt(character, now, location, memories, summary, tool_lines=(), clarify=False):
     parts = [build_persona(character),
-             f"[지금] {when.label(now)} ({now.tzinfo}), 사용자 지역: {location}\n[달력]\n{when.calendar_hint(now)}"]
+             f"[지금] {now.year}년 {when.label(now)} ({now.tzinfo}), 사용자 지역: {location}\n[달력]\n{when.calendar_hint(now)}"]
     block = memory.memory_block(memories, summary)
     if block:
         parts.append(block)
@@ -37,23 +38,30 @@ def system_prompt(character, now, location, memories, summary, tool_lines=(), cl
 
 def run_turn(message, uid, llm, store, show_panel):
     """한 턴 전체를 chat-turn 트레이스 하나로 남긴다. 단계마다 관찰 단위를 연다(app/tracing.py)."""
-    with tracing.observe("chat-turn", input=message) as turn:
-        yield from _run_turn(message, uid, llm, store, show_panel, turn)
+    with tracing.user_attributes(uid), tracing.observe("chat-turn", input=message) as turn, ExitStack() as later:
+        yield from _run_turn(message, uid, llm, store, show_panel, turn, later)
 
 
-def _run_turn(message, uid, llm, store, show_panel, turn):
-    settings = store.get_settings(uid)
-    character = store.get_character(uid) or DEFAULT_CHARACTER
-    now = when.now_in(settings["timezone"])
-    memories, summary, recent = memory.build_context(store, uid)
-    history = [{"role": m["role"], "content": m["content"]} for m in recent]
-    store.add_message(uid, "user", message)
+def _run_turn(message, uid, llm, store, show_panel, turn, later):
+    """later: 턴 도중에 알게 된 태그를 chat-turn 이 끝날 때까지 붙여 둔다."""
+    # 저장소에서 설정, 캐릭터, 기억, 최근 대화를 불러오고 메시지를 저장한다. 모델은 부르지 않지만
+    # Supabase 왕복이 여러 번이라 느린 답의 큰 몫이 될 수 있어 따로 남긴다. 원문 대신 개수만 남긴다.
+    with tracing.observe("load-context") as step:
+        settings = store.get_settings(uid)
+        character = store.get_character(uid) or DEFAULT_CHARACTER
+        now = when.now_in(settings["timezone"])
+        memories, summary, recent = memory.build_context(store, uid)
+        history = [{"role": m["role"], "content": m["content"]} for m in recent]
+        store.add_message(uid, "user", message)
+        tracing.update(step, output={"memories": len(memories), "summary": summary is not None,
+                                     "recent_messages": len(history)})
 
     # ① 위기 표현
     with tracing.observe("safety", input=message) as step:
         crisis = is_crisis(message)
         tracing.update(step, output={"crisis": crisis})
     if crisis:
+        later.enter_context(tracing.attributes(tags=["safety"], metadata={"safety": True}))
         guards = ["위기 표현이 있어 캐릭터 설정과 상관없이 정해진 안전 응답을 보냈습니다."]
         if show_panel:
             yield {"type": "turn", "tools": [], "confidence": None, "reason": "", "decided_by": "rule",
@@ -73,6 +81,11 @@ def _run_turn(message, uid, llm, store, show_panel, turn):
         tracing.update(step, output={"tools": choice.tools, "action": choice.action, "reason": choice.reason},
                        metadata={"decided_by": choice.decided_by, "confidence": choice.confidence,
                                  "guards": choice.guards})
+    tags = [t["name"] for t in choice.tools] + (["clarify"] if choice.action == "clarify" else [])
+    later.enter_context(tracing.attributes(
+        tags=tags or None,
+        metadata={"tools": ",".join(t["name"] for t in choice.tools) or "-",
+                  "confidence": round(choice.confidence, 2), "safety": False}))
     if show_panel:
         yield {"type": "turn", "tools": [{"name": t["name"], "label": TOOLS[t["name"]]["label"], "args": t["args"]}
                                          for t in choice.tools],
@@ -88,6 +101,8 @@ def _run_turn(message, uid, llm, store, show_panel, turn):
             tracing.update(step, output={"ok": r.ok, "summary": r.summary, "data": r.data},
                            metadata={"ok": r.ok}, level=None if r.ok else "WARNING")
         results.append(r)
+    if any(not r.ok for r in results):
+        later.enter_context(tracing.attributes(tags=["tool-failed"]))
     for r in results:
         if show_panel:
             yield {"type": "tool", "name": r.name, "label": TOOLS[r.name]["label"], "ok": r.ok,
@@ -153,7 +168,7 @@ def greet(uid, llm, store):
     messages = [{"role": "system", "content": system}, {"role": "user", "content": "(앱을 열었다. 먼저 말을 걸어 줘)"}]
     # 먼저 말 걸기는 /api/greeting 이라는 별도 요청이라 chat-turn 과 따로 greeting 트레이스로 남긴다.
     # 모델을 부르는 단계라 generation 으로 열어 토큰과 비용이 남게 한다.
-    with tracing.observe("greeting", as_type="generation", model=llm.model, input=messages,
+    with tracing.user_attributes(uid), tracing.observe("greeting", as_type="generation", model=llm.model, input=messages,
                          metadata={"reminders": len(due), "first_meeting": not last}) as step:
         text = llm.complete_text(messages)
         tracing.update(step, output=text)

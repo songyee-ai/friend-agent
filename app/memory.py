@@ -92,14 +92,21 @@ def update_memories(store, uid, user_message, reply, now, llm):
     known_ids = {m["id"]: m for m in existing}
     known_texts = {m["text"] for m in existing}
     changes = {"added": [], "updated": [], "removed": []}
+    def checked(text):
+        # 안전장치: 날짜와 요일이 어긋난 기억은 코드가 고친다(when.fix_date_label)
+        text, fixed = when.fix_date_label(text, user_message, now)
+        if fixed:
+            log("INFO", "기억 날짜 고침")
+        return text
+
     for item in plan.get("add") or []:
-        text = str(item.get("text") or "").strip()[:200]
+        text = checked(str(item.get("text") or "").strip()[:200])
         kind = item.get("kind") if item.get("kind") in KINDS else "fact"
         if not text or text in known_texts or is_sensitive(text):
             continue
         changes["added"].append(store.add_memory(uid, kind, text))
     for item in plan.get("update") or []:
-        text = str(item.get("text") or "").strip()[:200]
+        text = checked(str(item.get("text") or "").strip()[:200])
         if item.get("id") in known_ids and text and not is_sensitive(text):
             store.update_memory(uid, item["id"], text)
             changes["updated"].append({"id": item["id"], "text": text})
