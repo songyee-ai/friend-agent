@@ -18,7 +18,10 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+import uuid
+
 from app import agent, ocr, tracing, when
+from app.safety import is_crisis
 from app.auth import Auth, User
 from app.config import ROOT, load_settings
 from app.llm import make_llm
@@ -107,8 +110,18 @@ def config():
             "options": OPTIONS, "cities": list(CITIES)}
 
 
+def ensure_signup_credits(user):
+    """처음 온 사용자에게 무료 크레딧을 한 번 쌓는다. ref 가 유일해서 여러 번 불러도 한 번만 쌓인다."""
+    if store.add_credit(user.id, settings.free_credits, "signup", f"signup:{user.id}"):
+        log("INFO", "가입 무료 크레딧", amount=settings.free_credits)
+
+
+NO_CREDITS = "크레딧을 모두 썼어요. 충전하면 바로 대화를 이어갈 수 있어요."
+
+
 @app.get("/api/me")
 def me(user: User = Depends(current_user)):
+    ensure_signup_credits(user)
     return {"id": user.id, "anonymous": user.anonymous, "email": user.email,
             "has_character": store.get_character(user.id) is not None}
 
@@ -166,12 +179,24 @@ def chat(req: ChatRequest, user: User = Depends(current_user), model=Depends(get
     if not message:
         raise HTTPException(400, "메시지가 비어 있습니다")
 
+    # 크레딧: 메시지를 받자마자 서버에서 차감한다(잔액 확인과 차감이 한 번에 일어나 동시 요청도 막힌다).
+    # 위기 메시지는 크레딧과 상관없이 안전 안내를 받아야 하므로 막지도 차감하지도 않는다.
+    ensure_signup_credits(user)  # /api/me 를 거치지 않고 바로 부르는 경우
+    spent_ref = None
+    if not is_crisis(message):
+        spent_ref = f"message:{uuid.uuid4()}"
+        if store.spend_credit(user.id, spent_ref) is None:
+            log("INFO", "크레딧 부족으로 거절")
+            return JSONResponse({"error": "insufficient_credits", "message": NO_CREDITS, "balance": 0}, status_code=402)
+
     def events():
         try:
             for event in agent.run_turn(message, user.id, model, store, settings.show_turn_panel):
                 yield json.dumps(event, ensure_ascii=False, default=str) + "\n"
         except Exception as error:
             log("ERROR", "대화 처리 실패", error=type(error).__name__)
+            if spent_ref:  # 답을 만들지 못했으면 지우지 않고 되돌리는 줄을 쌓는다
+                store.add_credit(user.id, 1, "refund", f"refund:{spent_ref}")
             yield json.dumps({"type": "error", "message": "답을 만들지 못했어요. 잠시 뒤 다시 보내 주세요."}, ensure_ascii=False) + "\n"
         finally:
             tracing.flush()  # 트레이스가 끝난 뒤, 응답을 닫기 전에 보낸다
@@ -251,6 +276,14 @@ def list_reminders(user: User = Depends(current_user)):
 def cancel_reminder(reminder_id: int, user: User = Depends(current_user)):
     store.cancel_reminder(user.id, reminder_id)
     return {"ok": True}
+
+
+@app.get("/api/credits")
+def credits(user: User = Depends(current_user)):
+    ensure_signup_credits(user)
+    return {"balance": store.credit_balance(user.id), "per_message": 1,
+            "history": [{"delta": r["delta"], "reason": r["reason"], "created_at": r["created_at"].isoformat()}
+                        for r in store.credit_history(user.id, 10)]}
 
 
 @app.delete("/api/data")

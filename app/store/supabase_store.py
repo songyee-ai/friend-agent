@@ -138,6 +138,35 @@ class SupabaseStore:
                             user_id=f"eq.{uid}", status="eq.pending", due_at=f"lte.{iso(now)}")
         return [self._reminder(r) for r in rows]
 
+    # 크레딧 원장 (0002_credits.sql). 잔액 계산과 차감은 데이터베이스 함수(RPC)로 한다
+    def _rpc(self, name, **args):
+        r = self.http.post(f"/rpc/{name}", json=args)
+        r.raise_for_status()
+        return r.json()
+
+    def credit_balance(self, uid):
+        return int(self._rpc("credit_balance", p_user=uid) or 0)
+
+    def add_credit(self, uid, delta, reason, ref):
+        """원장에 한 줄을 쌓는다. 같은 ref 가 이미 있으면(유일 제약 위반 409) 쌓지 않고 False."""
+        try:
+            self._insert("credit_ledger", {"user_id": uid, "delta": delta, "reason": reason, "ref": ref})
+            return True
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code == 409:
+                return False
+            raise
+
+    def spend_credit(self, uid, ref, amount=1, reason="message"):
+        result = self._rpc("spend_credit", p_user=uid, p_ref=ref, p_amount=amount, p_reason=reason)
+        return None if result is None else int(result)
+
+    def credit_history(self, uid, limit=10):
+        rows = self._get("credit_ledger", user_id=f"eq.{uid}", order="id.desc", limit=limit,
+                         select="id,delta,reason,ref,created_at")
+        return [{**r, "created_at": parse_time(r["created_at"])} for r in rows]
+
+    # 원장(credit_ledger)은 지우지 않는다. 지우면 가입 무료 크레딧을 다시 받을 수 있다
     def delete_all(self, uid):
         for table in ("messages", "summaries", "memories", "reminders", "characters", "user_settings"):
             self._delete(table, user_id=f"eq.{uid}")
