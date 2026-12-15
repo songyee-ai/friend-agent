@@ -39,6 +39,8 @@ class Settings:
     show_turn_panel: bool
     ocr_enabled: bool
     free_credits: int         # 처음 온 사용자에게 한 번 주는 무료 크레딧
+    toss_client_key: str      # 결제위젯용. 화면에 보내도 되는 값
+    toss_secret_key: str      # 결제 승인용. 서버만 읽는다. 로그와 화면에 남기지 않는다
 
 
 def load_dotenv(path):
@@ -113,7 +115,10 @@ def load_settings():
         show_turn_panel=env_flag("SHOW_TURN_PANEL", env != "production"),
         ocr_enabled=env_flag("OCR_ENABLED", False),  # 사진 글자 읽기. tesseract 프로그램이 필요하다
         free_credits=int(os.environ.get("FREE_CREDITS", "30") or 30),
+        toss_client_key=os.environ.get("TOSS_CLIENT_KEY", "").strip(),
+        toss_secret_key=os.environ.get("TOSS_SECRET_KEY", "").strip(),
     )
     log("INFO", "앱을 시작합니다.", provider=settings.provider, model=settings.model, env=settings.env,
-        storage=settings.storage, auth=settings.auth, turn_panel=settings.show_turn_panel)
+        storage=settings.storage, auth=settings.auth, turn_panel=settings.show_turn_panel,
+        payments=bool(settings.toss_client_key and settings.toss_secret_key))
     return settings

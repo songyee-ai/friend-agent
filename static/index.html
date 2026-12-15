@@ -60,9 +60,36 @@ body.has-banner .app{height:calc(100dvh - 32px)}
 .topbar .ava{font-size:24px;width:40px;height:40px;display:grid;place-items:center;background:#fff;border:1px solid var(--line);border-radius:50%}
 .topbar .t{font-weight:800}
 .topbar .s{font-size:12px;color:var(--ink-3)}
-.credit{margin-left:auto;font-size:13px;color:var(--ink-3);white-space:nowrap}
+.credit{margin-left:auto;font-size:13px;color:var(--ink-3);white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font-family:inherit}
+.credit:hover{background:var(--surface-2)}
 .credit b{color:var(--ink);font-weight:800}
 .credit.low b{color:#d9480f}
+.lowband{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:8px 12px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:13px;font-weight:600}
+.lowband .btn{margin-left:auto;padding:4px 10px;font-size:13px}
+.shop{position:fixed;inset:0;z-index:50;background:rgba(30,25,20,.35);display:grid;place-items:center;padding:16px}
+.shop-in{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px}
+.shop-head{display:flex;align-items:center;gap:8px}
+.shop-head h3{margin:0;font-size:18px}
+.shop-head .btn{margin-left:auto;padding:4px 10px}
+.shop-reason{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--accent-soft);color:#b42328;font-size:14px;font-weight:600}
+.shop-bal{margin:14px 0 4px;font-size:15px}
+.shop-bal b{font-size:22px}
+.shop-rule{margin:0 0 14px;font-size:13px;color:var(--ink-3)}
+.products{display:grid;gap:8px}
+.product{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line-2);background:#fff;border-radius:12px;padding:12px 14px;font:inherit;cursor:pointer}
+.product:hover{background:var(--surface-2)}
+.product.picked{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.product .n{font-weight:800}
+.product .u{font-size:12px;color:var(--ink-3)}
+.product .p{margin-left:auto;font-weight:800;white-space:nowrap}
+.shop-note{margin:12px 0 0;font-size:12px;color:var(--ink-3);line-height:1.6}
+.shop-warn{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:12px}
+.shop-pay{margin-top:14px}
+.shop-pay .btn.primary{width:100%;padding:12px;font-size:15px}
+.shop-msg{margin:10px 0 0;font-size:13px;color:var(--ink-2)}
+.payresult{max-width:440px;margin:12vh auto 0;text-align:center}
+.payresult .big{font-size:40px}
+.payresult h2{margin:8px 0}
 .ai-badge{margin-left:auto;font-size:12px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);padding:4px 10px;border-radius:999px}
 .menu-btn,.panel-btn{display:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:600}
 
@@ -226,13 +253,14 @@ textarea.input{min-height:80px;resize:vertical}
       <div class="ava" id="topAva">🐻</div>
       <div><div class="t" id="topName">하루</div><div class="s" id="topSub">대화</div></div>
       <span class="ai-badge">AI 캐릭터와의 대화입니다</span>
-      <span class="credit" id="credit" title="메시지 1개에 크레딧 1개가 빠집니다">크레딧 <b id="creditNum">-</b></span>
+      <button type="button" class="credit" id="credit" title="크레딧 안내와 충전">크레딧 <b id="creditNum">-</b></button>
       <button class="panel-btn" id="panelBtn">이번 턴</button>
     </header>
 
     <section id="view-chat" class="main" style="flex:1;min-height:0">
       <div class="chat" id="chat"><div class="thread" id="thread"></div></div>
       <div class="composer"><div class="composer-in">
+        <div class="lowband" id="lowBand" hidden><span>💳 크레딧이 얼마 남지 않았어요</span><button type="button" class="btn" id="lowBuy">크레딧 사기</button></div>
         <div class="suggest" id="suggest"></div>
         <form class="box" id="form">
           <button type="button" class="photo" id="photoBtn" title="사진에서 글자 읽기" hidden>📷</button>
@@ -287,7 +315,27 @@ textarea.input{min-height:80px;resize:vertical}
       <div class="card danger"><h3>내 데이터</h3><p class="lead" style="margin:0 0 12px">캐릭터, 대화, 기억, 약속을 모두 지웁니다. 되돌릴 수 없습니다.</p>
         <div class="actions" style="justify-content:flex-start"><button class="btn" id="deleteAll">내 데이터 모두 삭제</button></div></div>
     </div></section>
+
+    <section id="view-pay" class="page" hidden><div class="payresult card" id="payResult"></div></section>
   </main>
+
+  <div class="shop" id="shop" hidden role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <div class="shop-in">
+      <div class="shop-head"><h3 id="shopTitle">크레딧</h3><button type="button" class="btn" id="shopClose">닫기</button></div>
+      <p class="shop-reason" id="shopReason" hidden></p>
+      <p class="shop-bal">남은 크레딧 <b id="shopBal">-</b>개</p>
+      <p class="shop-rule">메시지를 하나 보낼 때마다 크레딧 1개가 빠집니다. 답을 만들지 못하면 돌려드립니다.</p>
+      <div class="products" id="products"></div>
+      <p class="shop-note">결제하면 고른 묶음의 크레딧이 바로 충전됩니다. 환불 기준: 준비 중입니다.</p>
+      <p class="shop-warn" id="guestWarn" hidden>게스트로 사용 중입니다. 브라우저 데이터를 지우면 산 크레딧에 다시 접근할 수 없어요.</p>
+      <div class="shop-pay" id="payArea" hidden>
+        <div id="payment-method"></div>
+        <div id="agreement"></div>
+        <button type="button" class="btn primary" id="payBtn">결제하기</button>
+      </div>
+      <p class="shop-msg" id="shopMsg"></p>
+    </div>
+  </div>
 
   <aside class="panel" id="panel">
     <div class="panel-head">
@@ -371,7 +419,7 @@ function paintCharacter() {
 
 // ── 화면 전환 ───────────────────────────────────────────────
 function show(view) {
-  for (const v of ["chat", "setup", "memory"]) $("#view-" + v).hidden = v !== view;
+  for (const v of ["chat", "setup", "memory", "pay"]) $("#view-" + v).hidden = v !== view;
   document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   $("#topSub").textContent = {chat: "대화", setup: "캐릭터 설정", memory: "기억과 약속"}[view];
   $("#side").classList.remove("open"); $("#scrim").classList.remove("on");
@@ -455,7 +503,7 @@ async function greet() {
 async function send(text) {
   if (busy || !text.trim()) return;
   busy = true; $("#send").disabled = true;
-  addRow("user", text);
+  const mine = addRow("user", text);
   const {row, bubble, under} = addRow("assistant", "");
   bubble.innerHTML = `<span class="cursor"></span>`;
   const panel = cfg.show_turn_panel ? startPanel() : null;
@@ -466,8 +514,9 @@ async function send(text) {
     if (r.status === 402) {
       const body = await r.json();
       row.remove(); under.remove();
-      note(thread.lastElementChild, "busy", "💳 " + body.message);
+      mine.row.remove(); mine.under.remove();  // 보내지 못한 내 말풍선도 지운다
       $("#input").value = text; autosize();  // 보내려던 메시지를 입력창에 되돌려 둔다
+      openShop(body.message);
       return;
     }
     if (!r.ok) throw new Error(await r.text());
@@ -681,12 +730,122 @@ async function loadMemory() {
   $("#memCount").textContent = mems.length || "";
 }
 // 남은 크레딧은 서버가 준 값을 그대로 보여 주기만 한다. 차감 계산은 서버에서만 한다
+let balance = null;
 async function refreshCredits() {
   try {
-    const {balance} = await api("/api/credits");
+    ({balance} = await api("/api/credits"));
     $("#creditNum").textContent = balance;
+    $("#shopBal").textContent = balance;
     $("#credit").classList.toggle("low", balance <= 10);
+    $("#lowBand").hidden = balance > 10;
   } catch (err) { console.error(err); }
+}
+
+// ── 크레딧 팝업과 결제 ──────────────────────────────────────
+// 상품과 금액은 서버(/api/products)가 준 값을 그대로 보여 준다. 주문할 때도 상품 ID만 보낸다.
+let widgets = null, widgetsReady = false, order = null;
+const won = n => n.toLocaleString("ko-KR") + "원";
+
+async function openShop(reason) {
+  $("#shopReason").hidden = !reason; $("#shopReason").textContent = reason || "";
+  $("#guestWarn").hidden = !(cfg.auth === "supabase" && me?.anonymous);
+  $("#shopMsg").textContent = "";
+  $("#shop").hidden = false;
+  refreshCredits();
+  const items = await api("/api/products");
+  $("#products").innerHTML = items.map(p => `<button type="button" class="product" data-id="${p.id}">
+      <span><span class="n">${esc(p.name)}</span><br><span class="u">크레딧 1개 ${p.unit_price}원</span></span>
+      <span class="p">${won(p.amount)}</span></button>`).join("");
+  $("#products").onclick = e => { const b = e.target.closest(".product"); if (b) pickProduct(b); };
+  $("#shopClose").focus();
+}
+function closeShop() { $("#shop").hidden = true; $("#input").focus(); }
+$("#credit").onclick = () => openShop();
+$("#lowBuy").onclick = () => openShop();
+$("#shopClose").onclick = closeShop;
+$("#shop").addEventListener("click", e => { if (e.target.id === "shop") closeShop(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#shop").hidden) closeShop(); });
+
+function loadTossSdk() {
+  if (window.TossPayments) return Promise.resolve();
+  return new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = "https://js.tosspayments.com/v2/standard";  // 토스페이먼츠 결제위젯 v2 SDK
+    s.onload = ok; s.onerror = () => fail(new Error("결제 모듈을 불러오지 못했습니다"));
+    document.head.appendChild(s);
+  });
+}
+
+async function pickProduct(button) {
+  if (!cfg.toss_client_key) { $("#shopMsg").textContent = "결제가 아직 설정되지 않았어요."; return; }
+  document.querySelectorAll(".product").forEach(b => b.classList.toggle("picked", b === button));
+  $("#shopMsg").textContent = "결제 준비 중…";
+  try {
+    // 서버가 상품표에서 금액을 찾아 대기 주문을 저장하고, 주문 번호와 금액을 돌려준다
+    order = await api("/api/orders", {method: "POST", body: JSON.stringify({product_id: button.dataset.id})});
+    await loadTossSdk();
+    if (!widgets) widgets = TossPayments(cfg.toss_client_key).widgets({customerKey: TossPayments.ANONYMOUS});
+    await widgets.setAmount({currency: "KRW", value: order.amount});
+    if (!widgetsReady) {
+      await Promise.all([
+        widgets.renderPaymentMethods({selector: "#payment-method", variantKey: "DEFAULT"}),
+        widgets.renderAgreement({selector: "#agreement", variantKey: "AGREEMENT"}),
+      ]);
+      widgetsReady = true;
+    }
+    $("#payArea").hidden = false;
+    $("#payBtn").textContent = `${won(order.amount)} 결제하기`;
+    $("#shopMsg").textContent = "";
+  } catch (err) {
+    console.error(err);
+    $("#shopMsg").textContent = "결제를 준비하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  }
+}
+
+$("#payBtn").onclick = async () => {
+  if (!order) return;
+  // 결제창을 거쳐 다른 주소로 이동하므로, 보내려던 메시지를 잠시 저장해 두었다가 돌아오면 되살린다
+  if ($("#input").value.trim()) sessionStorage.setItem("pendingMessage", $("#input").value);
+  try {
+    await widgets.requestPayment({
+      orderId: order.order_id, orderName: order.order_name,
+      successUrl: location.origin + "/payments/success", failUrl: location.origin + "/payments/fail",
+    });
+  } catch (err) {
+    // PC에서 결제창을 닫으면 실패 주소로 가지 않고 여기서 오류로 끝난다
+    $("#shopMsg").textContent = err?.code === "USER_CANCEL" ? "결제를 취소했어요. 다른 묶음을 고르거나 다시 결제할 수 있어요." : `결제를 시작하지 못했어요. (${err?.code || "오류"})`;
+  }
+};
+
+// 결제 뒤 돌아온 주소(/payments/success, /payments/fail)를 처리한다. 크레딧을 늘리는 일은 서버의 승인 처리만 한다
+async function handlePaymentReturn() {
+  const q = new URLSearchParams(location.search);
+  const box = $("#payResult");
+  const back = `<button class="btn primary" id="payBack" style="margin-top:14px">대화로 돌아가기</button>`;
+  show("pay");
+  if (location.pathname === "/payments/success") {
+    box.innerHTML = `<div class="big">⏳</div><h2>결제를 확인하고 있어요</h2>`;
+    try {
+      const r = await api("/api/payments/confirm", {method: "POST", body: JSON.stringify({
+        payment_key: q.get("paymentKey"), order_id: q.get("orderId"), amount: Number(q.get("amount"))})});
+      box.innerHTML = `<div class="big">🎉</div><h2>크레딧 ${r.credits.toLocaleString("ko-KR")}개를 충전했어요</h2>
+        <p>남은 크레딧 <b>${r.balance.toLocaleString("ko-KR")}</b>개</p>${back}`;
+    } catch (err) {
+      const msg = String(err.message).replace(/^\d+ /, "");
+      let detail = msg; try { detail = JSON.parse(msg).detail || msg; } catch {}
+      box.innerHTML = `<div class="big">⚠️</div><h2>결제를 완료하지 못했어요</h2><p>${esc(detail)}</p>${back}`;
+    }
+  } else {
+    const code = q.get("code") || "", orderId = q.get("orderId");
+    // 주문 번호가 있고 그 주문이 대기 상태일 때만 서버가 실패로 바꾼다(완료된 주문은 그대로)
+    if (orderId) await api(`/api/orders/${encodeURIComponent(orderId)}/fail`, {method: "POST", body: JSON.stringify({code})}).catch(console.error);
+    const canceled = code === "PAY_PROCESS_CANCELED" || code === "USER_CANCEL";
+    box.innerHTML = `<div class="big">${canceled ? "🙅" : "⚠️"}</div><h2>${canceled ? "결제를 취소했어요" : "결제에 실패했어요"}</h2>
+      <p>${esc(q.get("message") || "")}</p>${code ? `<p style="font-size:12px;color:var(--ink-3)">${esc(code)}</p>` : ""}${back}`;
+  }
+  history.replaceState(null, "", location.pathname);  // 주소의 결제 값을 지운다
+  $("#payBack").onclick = () => { location.href = "/"; };
+  refreshCredits();
 }
 async function refreshCount() { const m = await api("/api/memories"); $("#memCount").textContent = m.length || ""; }
 $("#clearMem").onclick = async () => { if (confirm("기억을 모두 지울까요?")) { await api("/api/memories", {method: "DELETE"}); loadMemory(); } };
@@ -706,6 +865,9 @@ $("#deleteAll").onclick = async () => {
   renderAccount();
   character = (await api("/api/character")).character;
   paintCharacter(); refreshCount(); refreshCredits();
+  if (location.pathname.startsWith("/payments/")) { await handlePaymentReturn(); return; }
+  const pending = sessionStorage.getItem("pendingMessage");
+  if (pending) { $("#input").value = pending; autosize(); sessionStorage.removeItem("pendingMessage"); }
   if (!me.has_character) { $("#setupTitle").textContent = "캐릭터 만들기"; show("setup"); return; }
   await loadHistory();
   await greet();

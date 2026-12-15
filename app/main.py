@@ -11,22 +11,24 @@
 """
 import html
 import json
+import logging
 import os
+import re
 import time
+import uuid
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-import uuid
-
-from app import agent, ocr, tracing, when
-from app.safety import is_crisis
+from app import agent, ocr, payments, products, tracing, when
 from app.auth import Auth, User
 from app.config import ROOT, load_settings
 from app.llm import make_llm
 from app.logs import log
 from app.persona import DEFAULT_CHARACTER, OPTIONS, build_persona, clean_character
+from app.safety import is_crisis
 from app.store.base import make_store
 from app.tools import CITIES
 
@@ -38,6 +40,19 @@ current_user = Auth(settings)
 
 # FastAPI 기본 요청 추적을 끈다. 켜 두면 Cloud Run의 추적 헤더를 이어받아 chat-turn 이 새 트레이스가 되지 못하고 빠진다.
 app = FastAPI(title="AI 친구 에이전트", telemetry={"tracing": False})
+
+
+class HidePaymentKey(logging.Filter):
+    """결제 성공 주소(/payments/success?paymentKey=...)가 웹 서버 접근 로그에 그대로 남지 않게 끝 4자리만 남긴다."""
+    PATTERN = re.compile(r"(paymentKey=)[^&\s\"]*?([^&\s\"]{4})(?=[&\s\"]|$)")
+
+    def filter(self, record):
+        if isinstance(record.args, tuple):
+            record.args = tuple(self.PATTERN.sub(r"\1***\2", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(HidePaymentKey())
 
 # 시작 지연 스위치(배포 실습용). 포트는 바로 열지만 정한 시간 동안은 준비 중이라 모든 요청에 503을 돌려준다.
 # AI 서비스가 시작할 때 모델 설정이나 색인을 불러오느라 늦게 준비되는 상황을 흉내 낸다. 기본값 0(끔).
@@ -73,6 +88,20 @@ class ReportRequest(BaseModel):
     reason: str = ""
 
 
+class OrderRequest(BaseModel):
+    product_id: str  # 금액은 받지 않는다. 서버가 상품표에서 찾는다
+
+
+class ConfirmRequest(BaseModel):
+    payment_key: str
+    order_id: str
+    amount: int
+
+
+class FailRequest(BaseModel):
+    code: str = ""
+
+
 class FeedbackRequest(BaseModel):
     message_id: int
     value: bool  # 좋아요 True, 별로예요 False
@@ -85,6 +114,13 @@ def home():
     if os.environ.get("BANNER"):  # 이미지를 새로 만들지 않고 환경변수만 바꿔 새 리비전을 만들 때 쓰는 화면 문구
         banner += f'<div class="banner">{html.escape(os.environ["BANNER"][:80])}</div>'
     return page.replace("<!--ENV_BANNER-->", banner)
+
+
+# 토스페이먼츠가 결제 뒤 돌려보내는 주소. 같은 화면을 열고, 화면 코드가 주소를 보고 결과를 처리한다
+@app.get("/payments/success", response_class=HTMLResponse)
+@app.get("/payments/fail", response_class=HTMLResponse)
+def payment_result_page():
+    return home()
 
 
 @app.get("/health")
@@ -107,6 +143,7 @@ def config():
             "supabase_publishable_key": settings.supabase_publishable_key if settings.auth == "supabase" else "",
             "google_login": settings.google_login, "show_turn_panel": settings.show_turn_panel,
             "ocr_enabled": settings.ocr_enabled,
+            "toss_client_key": settings.toss_client_key,  # 클라이언트 키만. 시크릿 키는 절대 넣지 않는다
             "options": OPTIONS, "cities": list(CITIES)}
 
 
@@ -284,6 +321,67 @@ def credits(user: User = Depends(current_user)):
     return {"balance": store.credit_balance(user.id), "per_message": 1,
             "history": [{"delta": r["delta"], "reason": r["reason"], "created_at": r["created_at"].isoformat()}
                         for r in store.credit_history(user.id, 10)]}
+
+
+# ── 결제 ───────────────────────────────────────────────────────
+
+@app.get("/api/products")
+def list_products():
+    return [{**p, "unit_price": round(p["amount"] / p["credits"], 1)} for p in products.PRODUCTS]
+
+
+@app.post("/api/orders")
+def create_order(req: OrderRequest, user: User = Depends(current_user)):
+    product = products.find(req.product_id)
+    if not product:
+        raise HTTPException(404, "없는 상품입니다")
+    order_id = f"ord_{uuid.uuid4().hex}"  # 추측할 수 없는 무작위 값(토스 규칙: 영문·숫자·-_= 6~64자)
+    order = store.create_order(user.id, order_id, product)
+    log("INFO", "주문 저장", order_id=order_id, product=product["id"], amount=product["amount"])
+    return {"order_id": order["id"], "order_name": product["name"], "amount": order["amount"], "credits": order["credits"]}
+
+
+@app.post("/api/payments/confirm")
+def confirm_payment(req: ConfirmRequest, user: User = Depends(current_user)):
+    """성공 페이지가 넘긴 값을 그대로 믿지 않는다. 내 주문, 대기 상태, 금액을 모두 확인한 뒤에만 승인한다."""
+    order = store.get_order(req.order_id)
+    if not order or order["user_id"] != user.id:
+        raise HTTPException(404, "주문을 찾을 수 없습니다")
+    if order["status"] == "done":  # 새로고침이나 재시도. 다시 승인하지 않고 처리된 결과만 돌려준다
+        return {"ok": True, "already": True, "credits": order["credits"], "balance": store.credit_balance(user.id)}
+    if order["status"] != "pending":
+        raise HTTPException(409, "이미 실패로 끝난 주문입니다")
+    if req.amount != order["amount"]:
+        log("WARNING", "결제 금액 불일치로 승인 안 함", order_id=order["id"], expected=order["amount"], got=req.amount)
+        raise HTTPException(400, "결제 금액이 주문과 다릅니다")
+    if not settings.toss_secret_key:
+        raise HTTPException(503, "결제가 설정되지 않았습니다")
+
+    try:
+        result = payments.confirm(settings.toss_secret_key, req.payment_key, order["id"], order["amount"])
+    except payments.PaymentError as error:
+        log("WARNING", "결제 승인 실패", order_id=order["id"], code=error.code)
+        if error.code != "ALREADY_PROCESSED_PAYMENT":  # 이미 처리된 결제를 실패로 바꾸면 기록이 어긋난다
+            store.fail_order(user.id, order["id"], error.code)
+        raise HTTPException(400, error.message or "결제를 승인하지 못했습니다") from error
+    except httpx.HTTPError as error:
+        # 응답을 못 받았다. 토스에서는 승인됐을 수도 있으므로 주문을 대기로 두고 같은 멱등키로 다시 시도하게 한다
+        log("ERROR", "결제 승인 요청 실패", order_id=order["id"], error=type(error).__name__)
+        raise HTTPException(502, "결제 확인이 늦어지고 있어요. 잠시 뒤 새로고침해 주세요.") from error
+
+    if result.get("status") != "DONE" or result.get("totalAmount") != order["amount"] or result.get("orderId") != order["id"]:
+        log("ERROR", "승인 응답이 주문과 다름", order_id=order["id"], status=result.get("status"))
+        raise HTTPException(502, "결제 승인 결과를 확인하지 못했습니다")
+
+    store.complete_order(order["id"], req.payment_key, result.get("approvedAt"))
+    log("INFO", "결제 승인", order_id=order["id"], amount=order["amount"], credits=order["credits"])
+    return {"ok": True, "credits": order["credits"], "balance": store.credit_balance(user.id)}
+
+
+@app.post("/api/orders/{order_id}/fail")
+def fail_order(order_id: str, req: FailRequest, user: User = Depends(current_user)):
+    changed = store.fail_order(user.id, order_id, req.code[:64])
+    return {"ok": True, "changed": changed}
 
 
 @app.delete("/api/data")

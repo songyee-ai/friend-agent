@@ -166,7 +166,30 @@ class SupabaseStore:
                          select="id,delta,reason,ref,created_at")
         return [{**r, "created_at": parse_time(r["created_at"])} for r in rows]
 
-    # 원장(credit_ledger)은 지우지 않는다. 지우면 가입 무료 크레딧을 다시 받을 수 있다
+    # 결제 주문 (0003_orders.sql)
+    def _order(self, row):
+        return {**row, "created_at": parse_time(row["created_at"]), "approved_at": parse_time(row.get("approved_at"))}
+
+    def create_order(self, uid, order_id, product):
+        row = self._insert("orders", {"id": order_id, "user_id": uid, "product_id": product["id"],
+                                      "amount": product["amount"], "credits": product["credits"]})
+        return self._order(row)
+
+    def get_order(self, order_id):
+        rows = self._get("orders", id=f"eq.{order_id}", limit=1)
+        return self._order(rows[0]) if rows else None
+
+    def complete_order(self, order_id, payment_key, approved_at):
+        result = self._rpc("complete_order", p_order=order_id, p_payment_key=payment_key,
+                           p_approved_at=approved_at.isoformat() if hasattr(approved_at, "isoformat") else approved_at)
+        return None if result is None else int(result)
+
+    def fail_order(self, uid, order_id, code):
+        rows = self._update("orders", {"status": "failed", "fail_code": code},
+                            id=f"eq.{order_id}", user_id=f"eq.{uid}", status="eq.pending")
+        return bool(rows)
+
+    # 원장(credit_ledger)과 주문(orders)은 지우지 않는다. 지우면 가입 무료 크레딧을 다시 받을 수 있다
     def delete_all(self, uid):
         for table in ("messages", "summaries", "memories", "reminders", "characters", "user_settings"):
             self._delete(table, user_id=f"eq.{uid}")
