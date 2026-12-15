@@ -823,18 +823,33 @@ async function handlePaymentReturn() {
   const box = $("#payResult");
   const back = `<button class="btn primary" id="payBack" style="margin-top:14px">대화로 돌아가기</button>`;
   show("pay");
+  const charged = r => `<div class="big">🎉</div><h2>크레딧 ${r.credits.toLocaleString("ko-KR")}개를 충전했어요</h2>
+    <p>남은 크레딧 <b>${r.balance.toLocaleString("ko-KR")}</b>개</p>${back}`;
+  const failed = detail => `<div class="big">⚠️</div><h2>결제를 완료하지 못했어요</h2><p>${esc(detail)}</p>${back}`;
   if (location.pathname === "/payments/success") {
+    const orderId = q.get("orderId");
     box.innerHTML = `<div class="big">⏳</div><h2>결제를 확인하고 있어요</h2>`;
     try {
-      const r = await api("/api/payments/confirm", {method: "POST", body: JSON.stringify({
-        payment_key: q.get("paymentKey"), order_id: q.get("orderId"), amount: Number(q.get("amount"))})});
-      box.innerHTML = `<div class="big">🎉</div><h2>크레딧 ${r.credits.toLocaleString("ko-KR")}개를 충전했어요</h2>
-        <p>남은 크레딧 <b>${r.balance.toLocaleString("ko-KR")}</b>개</p>${back}`;
+      if (q.get("paymentKey")) {
+        // 토스에서 막 돌아왔다. 받은 값을 서버에 넘겨 승인받는다
+        box.innerHTML = charged(await api("/api/payments/confirm", {method: "POST", body: JSON.stringify({
+          payment_key: q.get("paymentKey"), order_id: orderId, amount: Number(q.get("amount"))})}));
+      } else if (orderId) {
+        // 새로고침이다. 승인을 다시 요청하지 않고 내 주문의 결과만 묻는다
+        const o = await api(`/api/orders/${encodeURIComponent(orderId)}`);
+        box.innerHTML = o.status === "done" ? charged(o)
+          : o.status === "pending" ? `<div class="big">⏳</div><h2>결제를 아직 확인하지 못했어요</h2><p>잠시 뒤 다시 확인해 주세요.</p>${back}`
+          : failed("결제가 완료되지 않은 주문입니다.");
+      } else {
+        box.innerHTML = failed("결제 정보를 찾지 못했어요.");
+      }
     } catch (err) {
-      const msg = String(err.message).replace(/^\d+ /, "");
-      let detail = msg; try { detail = JSON.parse(msg).detail || msg; } catch {}
-      box.innerHTML = `<div class="big">⚠️</div><h2>결제를 완료하지 못했어요</h2><p>${esc(detail)}</p>${back}`;
+      let detail = "잠시 뒤 다시 확인해 주세요.";
+      try { const d = JSON.parse(String(err.message).replace(/^\d+ /, "")).detail; if (typeof d === "string") detail = d; } catch {}
+      box.innerHTML = failed(detail);
     }
+    // 주소에서 결제키와 금액은 지우고 주문 번호만 남긴다. 새로고침하면 위의 주문 조회로 결과를 다시 보여 준다
+    history.replaceState(null, "", orderId ? `${location.pathname}?orderId=${encodeURIComponent(orderId)}` : location.pathname);
   } else {
     const code = q.get("code") || "", orderId = q.get("orderId");
     // 주문 번호가 있고 그 주문이 대기 상태일 때만 서버가 실패로 바꾼다(완료된 주문은 그대로)
@@ -843,7 +858,6 @@ async function handlePaymentReturn() {
     box.innerHTML = `<div class="big">${canceled ? "🙅" : "⚠️"}</div><h2>${canceled ? "결제를 취소했어요" : "결제에 실패했어요"}</h2>
       <p>${esc(q.get("message") || "")}</p>${code ? `<p style="font-size:12px;color:var(--ink-3)">${esc(code)}</p>` : ""}${back}`;
   }
-  history.replaceState(null, "", location.pathname);  // 주소의 결제 값을 지운다
   $("#payBack").onclick = () => { location.href = "/"; };
   refreshCredits();
 }

@@ -361,7 +361,8 @@ def confirm_payment(req: ConfirmRequest, user: User = Depends(current_user)):
         result = payments.confirm(settings.toss_secret_key, req.payment_key, order["id"], order["amount"])
     except payments.PaymentError as error:
         log("WARNING", "결제 승인 실패", order_id=order["id"], code=error.code)
-        if error.code != "ALREADY_PROCESSED_PAYMENT":  # 이미 처리된 결제를 실패로 바꾸면 기록이 어긋난다
+        # 이미 처리됐거나 아직 처리 중인 결제는 승인됐을 수 있다. 실패로 바꾸면 돈과 기록이 어긋나므로 대기로 둔다
+        if error.code not in payments.KEEP_PENDING:
             store.fail_order(user.id, order["id"], error.code)
         raise HTTPException(400, error.message or "결제를 승인하지 못했습니다") from error
     except httpx.HTTPError as error:
@@ -376,6 +377,16 @@ def confirm_payment(req: ConfirmRequest, user: User = Depends(current_user)):
     store.complete_order(order["id"], req.payment_key, result.get("approvedAt"))
     log("INFO", "결제 승인", order_id=order["id"], amount=order["amount"], credits=order["credits"])
     return {"ok": True, "credits": order["credits"], "balance": store.credit_balance(user.id)}
+
+
+@app.get("/api/orders/{order_id}")
+def get_order(order_id: str, user: User = Depends(current_user)):
+    """성공 화면을 새로고침했을 때 승인을 다시 요청하지 않고 내 주문의 결과만 보여 주기 위한 조회."""
+    order = store.get_order(order_id)
+    if not order or order["user_id"] != user.id:
+        raise HTTPException(404, "주문을 찾을 수 없습니다")
+    return {"order_id": order["id"], "status": order["status"], "credits": order["credits"],
+            "amount": order["amount"], "balance": store.credit_balance(user.id)}
 
 
 @app.post("/api/orders/{order_id}/fail")

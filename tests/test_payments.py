@@ -136,3 +136,71 @@ def test_access_log_hides_payment_key():
     main.HidePaymentKey().filter(record)
     line = record.getMessage()
     assert "tgen_ABCDEFGH1234" not in line and "paymentKey=***1234&amount=1000" in line
+
+
+class FakeResponse:
+    def __init__(self, status_code, body):
+        self.status_code, self._body = status_code, body
+
+    def json(self):
+        return self._body
+
+
+def test_confirm_retries_same_key_while_processing(monkeypatch):
+    """첫 요청이 처리 중(409)이면 키를 바꾸지 않고 같은 키로 다시 묻는다."""
+    sent = []
+    answers = [FakeResponse(409, {"code": "IDEMPOTENT_REQUEST_PROCESSING", "message": "처리 중"}),
+               FakeResponse(200, {"status": "DONE", "orderId": "ord_retry", "totalAmount": 1000})]
+
+    def fake_post(url, json, headers, timeout):
+        sent.append(headers["Idempotency-Key"])
+        return answers.pop(0)
+
+    monkeypatch.setattr(payments.httpx, "post", fake_post)
+    monkeypatch.setattr(payments.time, "sleep", lambda s: None)
+    result = payments.confirm("test_gsk_dummy", "pay_x", "ord_retry", 1000)
+    assert result["status"] == "DONE"
+    assert sent == ["confirm-ord_retry", "confirm-ord_retry"]
+
+
+def test_processing_or_already_processed_keeps_order_pending(toss):
+    for code in ("IDEMPOTENT_REQUEST_PROCESSING", "ALREADY_PROCESSED_PAYMENT"):
+        toss.error = (code, "", 409)
+        order = new_order()
+        confirm(order)
+        assert store.get_order(order["order_id"])["status"] == "pending"  # 승인됐을 수 있으니 실패로 바꾸지 않는다
+
+
+def test_two_confirms_at_the_same_time_give_credits_once(toss, monkeypatch):
+    """두 요청이 거의 동시에 와서 둘 다 '대기'를 읽어도, 완료 처리는 한 번만 성공해 크레딧이 한 번만 쌓인다."""
+    import threading
+    order = new_order()
+    before = store.credit_balance(UID)
+    barrier = threading.Barrier(2)
+    real_get = store.get_order
+
+    def slow_get(order_id):
+        o = real_get(order_id)
+        barrier.wait(timeout=5)  # 두 요청이 모두 '대기' 상태를 읽은 뒤에 진행하게 맞춘다
+        return o
+
+    monkeypatch.setattr(store, "get_order", slow_get)
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(confirm(order).status_code)) for _ in range(2)]
+    for t in threads: t.start()
+    for t in threads: t.join()
+    assert results == [200, 200]
+    assert len(toss.calls) == 2                       # 주문 상태 확인은 둘 다 통과했다(한 겹이 뚫림)
+    assert store.credit_balance(UID) == before + 100  # 그래도 크레딧은 한 번만
+    assert sum(1 for x in store.ledger if x["ref"] == f"order:{order['order_id']}") == 1
+
+
+def test_order_status_for_refreshed_success_page(toss):
+    """성공 화면을 새로고침하면 승인 대신 주문 조회로 결과를 보여 준다. 남의 주문은 볼 수 없다."""
+    order = new_order()
+    confirm(order)
+    body = client.get(f"/api/orders/{order['order_id']}").json()
+    assert body["status"] == "done" and body["credits"] == 100
+    assert len(toss.calls) == 1
+    other = store.create_order("someone-else", "ord_other_status_check", {"id": "credits_100", "amount": 1000, "credits": 100})
+    assert client.get(f"/api/orders/{other['id']}").status_code == 404
