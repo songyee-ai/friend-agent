@@ -18,7 +18,7 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from app import agent, ocr, when
+from app import agent, ocr, tracing, when
 from app.auth import Auth, User
 from app.config import ROOT, load_settings
 from app.llm import make_llm
@@ -28,11 +28,13 @@ from app.store.base import make_store
 from app.tools import CITIES
 
 settings = load_settings()  # 꼭 필요한 값이 없으면 여기서 종료한다
+tracing.setup()  # .env 를 읽은 뒤에 켠다. Langfuse 키가 없으면 계측을 끄고 앱은 그대로 돈다
 llm = make_llm(settings)
 store = make_store(settings)
 current_user = Auth(settings)
 
-app = FastAPI(title="AI 친구 에이전트")
+# FastAPI 기본 요청 추적을 끈다. 켜 두면 Cloud Run의 추적 헤더를 이어받아 chat-turn 이 새 트레이스가 되지 못하고 빠진다.
+app = FastAPI(title="AI 친구 에이전트", telemetry={"tracing": False})
 
 # 시작 지연 스위치(배포 실습용). 포트는 바로 열지만 정한 시간 동안은 준비 중이라 모든 요청에 503을 돌려준다.
 # AI 서비스가 시작할 때 모델 설정이나 색인을 불러오느라 늦게 준비되는 상황을 흉내 낸다. 기본값 0(끔).
@@ -166,13 +168,17 @@ def chat(req: ChatRequest, user: User = Depends(current_user), model=Depends(get
         except Exception as error:
             log("ERROR", "대화 처리 실패", error=type(error).__name__)
             yield json.dumps({"type": "error", "message": "답을 만들지 못했어요. 잠시 뒤 다시 보내 주세요."}, ensure_ascii=False) + "\n"
+        finally:
+            tracing.flush()  # 트레이스가 끝난 뒤, 응답을 닫기 전에 보낸다
 
-    return StreamingResponse(events(), media_type="application/x-ndjson")
+    return StreamingResponse(tracing.in_one_context(events()), media_type="application/x-ndjson")
 
 
 @app.post("/api/greeting")
 def greeting(user: User = Depends(current_user), model=Depends(get_llm)):
-    return {"greeting": agent.greet(user.id, model, store)}
+    result = agent.greet(user.id, model, store)
+    tracing.flush()
+    return {"greeting": result}
 
 
 @app.post("/api/ocr")
