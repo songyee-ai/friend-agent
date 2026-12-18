@@ -58,7 +58,7 @@ class HidePaymentKey(logging.Filter):
 
 logging.getLogger("uvicorn.access").addFilter(HidePaymentKey())
 
-# 시작 지연 스위치(배포 실습용). 포트는 바로 열지만 정한 시간 동안은 준비 중이라 모든 요청에 503을 돌려준다.
+# 시작 지연 스위치(배포 시험용). 포트는 바로 열지만 정한 시간 동안은 준비 중이라 모든 요청에 503을 돌려준다.
 # AI 서비스가 시작할 때 모델 설정이나 색인을 불러오느라 늦게 준비되는 상황을 흉내 낸다. 기본값 0(끔).
 SLOW_START_SECONDS = float(os.environ.get("SLOW_START_SECONDS", "0") or 0)
 READY_AT = time.time() + SLOW_START_SECONDS

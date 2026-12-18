@@ -6,7 +6,7 @@
 
 - 필요하면 도구를 골라 쓴 뒤 답합니다. 날씨, 미세먼지, 공휴일을 찾고 약속을 저장합니다.
 - "목요일 아침에 우산 챙기라고 알려 줘"처럼 부탁한 약속은 때가 되면 친구가 먼저 말을 걸어 전합니다.
-- 화면과 API를 FastAPI 하나가 함께 제공하는 단일 서비스입니다. 배포와 운영 실습의 예시 코드로 씁니다.
+- 화면과 API를 FastAPI 하나가 함께 제공하는 단일 서비스입니다. 배포와 운영 절차를 연습하는 데에도 씁니다.
 
 ## 저장소 만들기
 
@@ -61,9 +61,9 @@ cd <저장소 이름>
 | `Procfile` | Cloud Run이 앱을 시작할 때 쓰는 명령 |
 | `AGENTS.md`, `CLAUDE.md` | 코딩 에이전트와 사람이 지키는 작업 규칙 |
 | `.claude/settings.json` | 코딩 에이전트(Claude Code)가 실행하지 못하는 명령과 매번 묻는 명령 |
-| `docs/` | 동작 예시(`examples.md`), 실습별 시작 상태(`start-states.md`), 배포 기록 양식, Supabase 연결 절차, GitHub Actions 배포 권한 절차(`wif-setup.md`), 운영 절차(`runbook.md`)와 카나리 판단 기준(`canary-criteria.md`) 양식 |
-| `starter/` | 실습 단계마다 꺼내 쓰는 워크플로, Dockerfile 예시, 일부러 넣어 보는 변경(`starter/README.md`) |
-| `data/samples/` | 사진 글자 읽기 실습용 일정표 사진 |
+| `docs/` | 동작 예시(`examples.md`), 단계별 시작 상태(`start-states.md`), 배포 기록 양식, Supabase 연결 절차, GitHub Actions 배포 권한 절차(`wif-setup.md`), 운영 절차(`runbook.md`)와 카나리 판단 기준(`canary-criteria.md`) 양식 |
+| `starter/` | 배포 단계마다 꺼내 쓰는 워크플로, Dockerfile 예시, 일부러 넣어 보는 변경(`starter/README.md`) |
+| `data/samples/` | 사진 글자 읽기 시험용 일정표 사진 |
 
 ## 환경변수
 
@@ -83,7 +83,7 @@ cd <저장소 이름>
 | `OCR_ENABLED` | `true`, `false` | 사진 글자 읽기(📷 버튼). 운영체제에 tesseract 프로그램과 한국어 데이터가 있어야 한다 |
 | `COMMIT_SHA` | 커밋 해시 | `/version` 에 표시된다. 자동 배포에서 넣는다 |
 | `BANNER` | 짧은 문구 | 화면 위에 띠로 보이고 `/version` 에도 나온다. 이미지를 새로 만들지 않고 새 리비전을 만들어 볼 때 쓴다 |
-| `SLOW_START_SECONDS` | 초 | 배포 실습용 시작 지연. 포트는 바로 열지만 이 시간 동안 모든 요청(`/health` 포함)에 503을 돌려준다. 기본값 0 |
+| `SLOW_START_SECONDS` | 초 | 배포 시험용 시작 지연. 포트는 바로 열지만 이 시간 동안 모든 요청(`/health` 포함)에 503을 돌려준다. 기본값 0 |
 
 `STORAGE=supabase` 는 `AUTH=supabase` 와 함께 써야 합니다. 로그인 없이 DB에 저장하면 모든 사용자의 데이터가 한 사람 것으로 섞이므로, 앱이 시작하지 않습니다.
 
@@ -147,7 +147,7 @@ gcloud run deploy hello --source . --region us-central1 --allow-unauthenticated
 gcloud run deploy friend-agent --source . --region us-central1 --allow-unauthenticated
 ```
 
-에이전트 서비스는 `LLM_API_KEY` 가 없으면 시작하지 않으므로, 키를 넣기 전 첫 배포는 실패합니다. 키를 넣는 방법과 Secret Manager 연결은 교안을 따라 진행합니다.
+에이전트 서비스는 `LLM_API_KEY` 가 없으면 시작하지 않으므로, 키를 넣기 전 첫 배포는 실패합니다. 키를 Secret Manager에 넣고 서비스에 연결한 뒤 다시 배포합니다.
 
 ## 단계별로 켜는 기능
 
