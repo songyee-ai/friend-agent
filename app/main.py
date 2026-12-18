@@ -3,7 +3,7 @@
 화면(/)과 API를 FastAPI 하나가 함께 제공한다.
 - /health, /version: 서비스 상태와 배포 버전
 - /api/config: 화면이 쓰는 설정(로그인 방식, 개발용 패널 표시 여부)
-- /api/character, /api/settings: 캐릭터와 사용자 설정
+- /api/character, /api/settings: 고른 친구(사투리 캐릭터 프리셋)와 사용자 설정(날씨 기준 지역)
 - /api/chat: 메시지 한 턴. 결과를 이벤트(JSON 한 줄씩)로 스트리밍한다
 - /api/greeting: 앱을 열 때 먼저 말 걸기
 - /api/ocr: 사진 속 글자 읽기(OCR_ENABLED=true 일 때)
@@ -20,6 +20,7 @@ import uuid
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import agent, ocr, payments, products, tracing, when
@@ -27,7 +28,7 @@ from app.auth import Auth, User
 from app.config import ROOT, load_settings
 from app.llm import make_llm
 from app.logs import log
-from app.persona import DEFAULT_CHARACTER, OPTIONS, build_persona, clean_character
+from app.persona import DEFAULT_CHARACTER, PRESETS, build_persona, clean_character, preset_id, public_preset
 from app.safety import is_crisis
 from app.store.base import make_store
 from app.tools import CITIES
@@ -40,6 +41,9 @@ current_user = Auth(settings)
 
 # FastAPI 기본 요청 추적을 끈다. 켜 두면 Cloud Run의 추적 헤더를 이어받아 chat-turn 이 새 트레이스가 되지 못하고 빠진다.
 app = FastAPI(title="AI 친구 에이전트", telemetry={"tracing": False})
+# 친구 고르기 화면의 캐릭터 이미지(static/characters/<아이디>.png). 이미지가 없으면 404이고, 화면은 아바타 이모지를 보여 준다.
+# 이미지 폴더만 연결해서 static/ 안의 다른 파일(index.html 원본 등)은 이 경로로 열리지 않게 한다.
+app.mount("/static/characters", StaticFiles(directory=ROOT / "static" / "characters"), name="characters")
 
 
 class HidePaymentKey(logging.Filter):
@@ -144,7 +148,9 @@ def config():
             "google_login": settings.google_login, "show_turn_panel": settings.show_turn_panel,
             "ocr_enabled": settings.ocr_enabled,
             "toss_client_key": settings.toss_client_key,  # 클라이언트 키만. 시크릿 키는 절대 넣지 않는다
-            "options": OPTIONS, "cities": list(CITIES)}
+            # 친구 고르기 화면용 값만 내보낸다. 성격, 말투 칸 같은 지시문용 값은 넣지 않는다
+            "presets": [public_preset(pid) for pid in PRESETS], "default_preset": DEFAULT_CHARACTER["preset"],
+            "cities": list(CITIES)}
 
 
 def ensure_signup_credits(user):
@@ -160,27 +166,52 @@ NO_CREDITS = "크레딧을 모두 썼어요. 충전하면 바로 대화를 이�
 def me(user: User = Depends(current_user)):
     ensure_signup_credits(user)
     return {"id": user.id, "anonymous": user.anonymous, "email": user.email,
-            "has_character": store.get_character(user.id) is not None}
+            # 예전에 직접 만든 캐릭터만 남아 있으면 False 라서 화면이 친구 고르기부터 보여 줄 수 있다
+            "has_character": preset_id(store.get_character(user.id)) is not None}
 
 
 # ── 캐릭터와 설정 ──────────────────────────────────────────────────
 
+def public_message(m):
+    """화면에 보낼 메시지 모양. 개발용 패널이 꺼져 있으면 meta 를 비우되, 친구 바꾸기 표시는 남긴다(구분선을 그려야 한다)."""
+    meta = m["meta"]
+    if not settings.show_turn_panel:
+        meta = {"action": "switch", "character": meta.get("character")} if meta.get("action") == "switch" else {}
+    return {"id": m["id"], "role": m["role"], "content": m["content"], "meta": meta,
+            "created_at": m["created_at"].isoformat()}
+
+
 @app.get("/api/character")
 def get_character(user: User = Depends(current_user)):
-    c = store.get_character(user.id)
-    return {"character": c or DEFAULT_CHARACTER, "saved": c is not None}
+    saved = preset_id(store.get_character(user.id))
+    return {"character": public_preset(saved or DEFAULT_CHARACTER["preset"]), "saved": saved is not None}
 
 
 @app.put("/api/character")
 def put_character(data: dict, user: User = Depends(current_user)):
+    """{"preset": "jeolla", "location": "광주"(선택)}. 친구가 실제로 바뀌면(처음 고를 때 포함) LLM을 부르지 않고
+    그 친구의 첫 인사를 대화 기록에 저장한다. 날씨 기준 지역은 캐릭터와 따로 사용자 설정에 저장한다."""
+    before = preset_id(store.get_character(user.id))
     c = clean_character(data)
     store.save_character(user.id, c)
-    log("INFO", "캐릭터 저장")
-    return {"character": c}
+    location = data.get("location")
+    if isinstance(location, str) and location in CITIES:
+        store.save_settings(user.id, {"location": location})
+    message = None
+    if c["preset"] != before:
+        greeting = PRESETS[c["preset"]]["screen"]["greeting"]
+        saved = store.add_message(user.id, "assistant", greeting, {"action": "switch", "character": c["preset"]})
+        message = public_message(saved)
+    log("INFO", "캐릭터 저장", character=c["preset"], changed=message is not None)
+    return {"character": public_preset(c["preset"]), "changed": message is not None, "message": message,
+            "settings": store.get_settings(user.id)}
 
 
 @app.post("/api/character/preview")
-def preview_character(data: dict):
+def preview_character(data: dict, user: User = Depends(current_user)):
+    """{"preset": "jeju"} 의 지시문 전체. 개발용 패널에서만 쓰므로 패널이 꺼진 환경(production)에서는 없는 주소처럼 404."""
+    if not settings.show_turn_panel:
+        raise HTTPException(404)
     return {"prompt": build_persona(clean_character(data))}
 
 
@@ -204,10 +235,7 @@ def put_settings(req: SettingsRequest, user: User = Depends(current_user)):
 
 @app.get("/api/messages")
 def messages(user: User = Depends(current_user)):
-    show = settings.show_turn_panel
-    return [{"id": m["id"], "role": m["role"], "content": m["content"],
-             "meta": m["meta"] if show else {}, "created_at": m["created_at"].isoformat()}
-            for m in store.recent_messages(user.id, 50)]
+    return [public_message(m) for m in store.recent_messages(user.id, 50)]
 
 
 @app.post("/api/chat")

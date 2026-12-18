@@ -15,7 +15,7 @@ from datetime import timedelta
 
 from app import memory, tracing, when
 from app.logs import log
-from app.persona import DEFAULT_CHARACTER, build_persona
+from app.persona import DEFAULT_CHARACTER, build_persona, clean_character
 from app.router import choose
 from app.safety import CRISIS_REPLY, is_crisis
 from app.tools import TOOLS, Context, run_tool
@@ -55,6 +55,9 @@ def _run_turn(message, uid, llm, store, show_panel, turn, later):
         store.add_message(uid, "user", message)
         tracing.update(step, output={"memories": len(memories), "summary": summary is not None,
                                      "recent_messages": len(history)})
+    # 어느 친구(사투리 프리셋)의 턴인지 태그와 metadata 로 남겨, 지역별로 트레이스를 나눠 볼 수 있게 한다
+    character_id = clean_character(character)["preset"]
+    later.enter_context(tracing.attributes(tags=[f"character:{character_id}"], metadata={"character": character_id}))
 
     # ① 위기 표현
     with tracing.observe("safety", input=message) as step:
@@ -169,8 +172,11 @@ def greet(uid, llm, store):
     messages = [{"role": "system", "content": system}, {"role": "user", "content": "(앱을 열었다. 먼저 말을 걸어 줘)"}]
     # 먼저 말 걸기는 /api/greeting 이라는 별도 요청이라 chat-turn 과 따로 greeting 트레이스로 남긴다.
     # 모델을 부르는 단계라 generation 으로 열어 토큰과 비용이 남게 한다.
-    with tracing.user_attributes(uid), tracing.observe("greeting", as_type="generation", model=llm.model, input=messages,
-                         metadata={"reminders": len(due), "first_meeting": not last}) as step:
+    character_id = clean_character(character)["preset"]
+    with tracing.user_attributes(uid), \
+            tracing.attributes(tags=[f"character:{character_id}"], metadata={"character": character_id}), \
+            tracing.observe("greeting", as_type="generation", model=llm.model, input=messages,
+                            metadata={"reminders": len(due), "first_meeting": not last}) as step:
         text = llm.complete_text(messages)
         tracing.update(step, output=text)
     saved = store.add_message(uid, "assistant", text, {"action": "greeting", "reminders": [r["id"] for r in due],

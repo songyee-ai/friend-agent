@@ -40,6 +40,29 @@ def test_failed_tool_is_tagged(exported, monkeypatch):
     assert "tool-failed" in root.attributes.get("langfuse.trace.tags", ())
 
 
+def test_chat_turn_is_tagged_with_character(exported):
+    client = TestClient(app)
+    client.put("/api/character", json={"preset": "jeju"})
+    client.post("/api/chat", json={"message": "안녕"})
+    root = next(s for s in exported.get_finished_spans() if s.name == "chat-turn")
+    attrs = dict(root.attributes)
+    assert "character:jeju" in attrs.get("langfuse.trace.tags", ())
+    assert json.loads(attrs.get("langfuse.trace.metadata.character", "null")) == "jeju"
+
+
+def test_greeting_is_tagged_with_character(exported):
+    from app import agent
+    from app.main import llm
+    from app.store.memory_store import MemoryStore
+
+    store = MemoryStore()  # 대화가 처음인 사용자라야 먼저 말을 건다
+    store.save_character("greet-user", {"preset": "gangwon"})
+    assert agent.greet("greet-user", llm, store)
+    tracing.flush()  # /api/greeting 과 같이 응답 전에 보낸다
+    root = next(s for s in exported.get_finished_spans() if s.name == "greeting")
+    assert "character:gangwon" in root.attributes.get("langfuse.trace.tags", ())
+
+
 def test_tracing_is_off_without_keys():
     assert not tracing.enabled()  # conftest 가 키를 비워 둔다
 

@@ -18,8 +18,8 @@ LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY 가 없으면 계측을 끄고, 아래 
 - user_id: 로그인으로 확인한 사용자 ID. 이메일은 넣지 않는다
 - session_id: 사용자 ID + 한국 날짜. 대화방이 없어서 한 사람의 하루치 대화를 한 세션으로 본다
 - environment: ENV(local, staging, production), version: Cloud Run 리비전(K_REVISION), 없으면 local
-- metadata: 커밋, 고른 도구, 확신도, 안전 응답 여부
-- tags: 고른 도구 이름, safety(안전 응답), clarify(되묻기), tool-failed(도구 실패)
+- metadata: 커밋, 친구 아이디(character), 고른 도구, 확신도, 안전 응답 여부
+- tags: character:<친구 아이디>(예: character:jeolla), 고른 도구 이름, safety(안전 응답), clarify(되묻기), tool-failed(도구 실패)
 
 대화 원문은 남기되, 보내기 전에 전화번호, 이메일, 주민등록번호, 카드 번호, 계좌 번호, 비밀번호를 가린다(mask).
 서버 로그에는 여전히 원문을 남기지 않는다.
