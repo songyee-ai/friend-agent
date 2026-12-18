@@ -53,8 +53,9 @@ cd <저장소 이름>
 | `static/index.html` | 화면: 친구 고르기, 대화, 기억과 약속, 개발용 "이번 턴" 패널 |
 | `static/characters/` | 친구 이미지(`<아이디>.webp`, 600×800). 없으면 화면이 이모지를 보여 준다 |
 | `supabase/migrations/` | Supabase 테이블 생성 SQL |
-| `data/eval/` | 평가 데이터: 도구 선택 41개, 기억 정리 15개, 안전 15개 |
+| `data/eval/` | 평가 데이터: 도구 선택 41개, 기억 정리 15개, 안전 15개, 친구 바꾼 뒤 말투 섞임 38개 |
 | `scripts/eval_tools.py` | 도구 선택 평가 |
+| `scripts/eval_dialect.py` | 친구를 바꾼 뒤 다른 지역 말투가 섞이는지 평가. 판정은 `scripts/dialect_markers.py` 의 지역별 말투 표지(호출 38번) |
 | `scripts/watch_requests.py` | 배포 중 끊김 측정. `/version` 에 0.2초마다 요청하고 리비전별 응답 수와 실패 수를 요약(최대 5분, AI 호출 없음) |
 | `tests/` | 가짜 응답으로 돌리는 테스트 |
 | `hello/` | 배포 연습용 최소 앱(AI를 부르지 않음) |
@@ -116,6 +117,7 @@ pip install -r requirements-dev.txt
 pytest                                  # 가짜 응답으로 실행. 비용 없음
 python scripts/eval_tools.py --rule     # 키워드 규칙 도구 선택 평가. 비용 없음
 python scripts/eval_tools.py            # .env 의 모델로 도구 선택 평가. 호출 41번
+python scripts/eval_dialect.py          # .env 의 모델로 말투 섞임 평가. 호출 38번
 ```
 
 템플릿을 만들 때 잰 결과입니다(2026-10-12).

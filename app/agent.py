@@ -36,6 +36,11 @@ def system_prompt(character, now, location, memories, summary, tool_lines=(), cl
     return "\n\n".join(parts)
 
 
+def reply_history(recent):
+    """답 생성에 넣을 최근 대화. 저장된 메시지(meta 포함)를 모델 메시지 형식으로 바꾼다."""
+    return [{"role": m["role"], "content": m["content"]} for m in recent]
+
+
 def run_turn(message, uid, llm, store, show_panel):
     """한 턴 전체를 chat-turn 트레이스 하나로 남긴다. 단계마다 관찰 단위를 연다(app/tracing.py)."""
     with tracing.user_attributes(uid), tracing.observe("chat-turn", input=message) as turn, ExitStack() as later:
@@ -120,7 +125,7 @@ def _run_turn(message, uid, llm, store, show_panel, turn, later):
     if show_panel:
         yield {"type": "context", "memories": [m["text"] for m in memories],
                "summary": summary["text"] if summary else None, "recent_messages": len(history)}
-    messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": message}]
+    messages = [{"role": "system", "content": system}, *reply_history(recent), {"role": "user", "content": message}]
     reply = ""
     with tracing.observe("reply", as_type="generation", model=llm.model, input=messages) as step:
         for chunk in llm.chat_stream(messages):
