@@ -21,6 +21,8 @@ class MemoryStore:
         self.lock = threading.Lock()
         self.ids = itertools.count(1)
         self.users = {}
+        self.ledger = []  # 크레딧 원장. 사용자 데이터를 지워도 남긴다(가입 무료를 다시 받지 못하게)
+        self.orders = {}  # 결제 주문. 원장처럼 사용자 데이터를 지워도 남긴다
 
     def _user(self, uid):
         return self.users.setdefault(uid, {
@@ -46,6 +48,9 @@ class MemoryStore:
             m = {"id": next(self.ids), "role": role, "content": content, "meta": meta or {}, "created_at": utcnow()}
             self._user(uid)["messages"].append(m)
         return m
+
+    def get_message(self, uid, message_id):
+        return next((m for m in self._user(uid)["messages"] if m["id"] == message_id), None)
 
     def recent_messages(self, uid, limit):
         return list(self._user(uid)["messages"][-limit:])
@@ -107,6 +112,69 @@ class MemoryStore:
                     r.update(status="delivered", delivered_at=utcnow())
                     claimed.append(dict(r))
         return claimed
+
+    # 크레딧 원장
+    def credit_balance(self, uid):
+        with self.lock:
+            return sum(r["delta"] for r in self.ledger if r["user_id"] == uid)
+
+    def add_credit(self, uid, delta, reason, ref):
+        """원장에 한 줄을 쌓는다. 같은 ref 가 이미 있으면 쌓지 않고 False."""
+        with self.lock:
+            if any(r["ref"] == ref for r in self.ledger):
+                return False
+            self.ledger.append({"id": next(self.ids), "user_id": uid, "delta": delta, "reason": reason, "ref": ref,
+                                "created_at": utcnow()})
+            return True
+
+    def spend_credit(self, uid, ref, amount=1, reason="message"):
+        """잔액 확인과 차감을 한 번에 한다. 모자라면 None, 아니면 차감 뒤 잔액."""
+        with self.lock:
+            balance = sum(r["delta"] for r in self.ledger if r["user_id"] == uid)
+            if balance < amount:
+                return None
+            self.ledger.append({"id": next(self.ids), "user_id": uid, "delta": -amount, "reason": reason, "ref": ref,
+                                "created_at": utcnow()})
+            return balance - amount
+
+    def credit_history(self, uid, limit=10):
+        with self.lock:
+            return [dict(r) for r in self.ledger if r["user_id"] == uid][-limit:][::-1]
+
+    # 결제 주문
+    def create_order(self, uid, order_id, product):
+        with self.lock:
+            self.orders[order_id] = {"id": order_id, "user_id": uid, "product_id": product["id"],
+                                     "amount": product["amount"], "credits": product["credits"], "status": "pending",
+                                     "payment_key": None, "approved_at": None, "fail_code": None, "created_at": utcnow()}
+            return dict(self.orders[order_id])
+
+    def get_order(self, order_id):
+        with self.lock:
+            o = self.orders.get(order_id)
+            return dict(o) if o else None
+
+    def complete_order(self, order_id, payment_key, approved_at):
+        """대기 주문만 완료로 바꾸고 크레딧을 쌓는다. 이미 처리된 주문이면 None."""
+        with self.lock:
+            o = self.orders.get(order_id)
+            if not o or o["status"] != "pending":
+                return None
+            o.update(status="done", payment_key=payment_key, approved_at=approved_at)
+            ref = f"order:{order_id}"
+            if not any(r["ref"] == ref for r in self.ledger):
+                self.ledger.append({"id": next(self.ids), "user_id": o["user_id"], "delta": o["credits"],
+                                    "reason": "purchase", "ref": ref, "created_at": utcnow()})
+            return o["credits"]
+
+    def fail_order(self, uid, order_id, code):
+        """내 주문이고 대기 상태일 때만 실패로 바꾼다. 완료된 주문은 그대로 둔다."""
+        with self.lock:
+            o = self.orders.get(order_id)
+            if not o or o["user_id"] != uid or o["status"] != "pending":
+                return False
+            o.update(status="failed", fail_code=code)
+            return True
 
     def delete_all(self, uid):
         self.users.pop(uid, None)

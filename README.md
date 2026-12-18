@@ -1,10 +1,12 @@
 # AI 친구 에이전트 서비스
 
-사용자가 정한 캐릭터가 이전 대화와 사용자에 대해 기억한 것을 바탕으로 대화하는 에이전트 서비스입니다.
+사용자가 고른 친구가 이전 대화와 사용자에 대해 기억한 것을 바탕으로 대화하는 에이전트 서비스입니다.
+
+- 친구는 5명이고, 고향이 모두 다르며 자기 고향 말투로만 말합니다: 해수(부산·경상도), 보람(광주·전라도), 한결(공주·충청도, 존댓말), 다래(강릉·강원도), 은별(제주). 사투리는 연출된 말투이며, 말투 규칙의 근거는 `docs/dialect-sources.md` 에 있습니다.
 
 - 필요하면 도구를 골라 쓴 뒤 답합니다. 날씨, 미세먼지, 공휴일을 찾고 약속을 저장합니다.
 - "목요일 아침에 우산 챙기라고 알려 줘"처럼 부탁한 약속은 때가 되면 친구가 먼저 말을 걸어 전합니다.
-- 화면과 API를 FastAPI 하나가 함께 제공하는 단일 서비스입니다. 배포와 운영 실습의 예시 코드로 씁니다.
+- 화면과 API를 FastAPI 하나가 함께 제공하는 단일 서비스입니다. 배포와 운영 절차를 연습하는 데에도 씁니다.
 
 ## 저장소 만들기
 
@@ -40,14 +42,16 @@ cd <저장소 이름>
 | `app/router.py` | 도구 선택기. 모델 선택, 키워드 규칙, 안전장치(확신도 기준, 연도 고치기) |
 | `app/tools.py` | 도구 6개와 지원 도시 목록 |
 | `app/memory.py` | 기억 3층(최근 대화, 대화 요약, 기억 메모) |
-| `app/persona.py` | 캐릭터 설정 선택지와, 설정을 지시문으로 바꾸는 규칙. 고정 안전 규칙 |
+| `app/persona.py` | 친구 5명(화면용 값과 지시문용 값), 친구를 지시문으로 바꾸는 규칙. 고정 안전 규칙 |
+| `app/dialects/` | 지역별 말투 칸(말끝 규칙, 낱말, 예시, 쓰지 말 것). 지시문 끝에 붙는다 |
 | `app/safety.py` | 위기 표현과 민감 정보 규칙 |
 | `app/when.py` | 날짜, 시각 표현 해석과 달력 |
 | `app/auth.py` | 요청한 사용자 확인(로그인 없음 또는 Supabase Auth) |
 | `app/store/` | 저장소. `memory_store.py`(서버 메모리), `supabase_store.py`(Supabase) |
 | `app/llm.py` | LLM 호출(OpenAI, Gemini, 가짜 응답) |
 | `app/config.py` | 설정 읽기. 꼭 필요한 값이 없으면 시작하지 않는다 |
-| `static/index.html` | 화면: 대화, 캐릭터 설정, 기억과 약속, 개발용 "이번 턴" 패널 |
+| `static/index.html` | 화면: 친구 고르기, 대화, 기억과 약속, 개발용 "이번 턴" 패널 |
+| `static/characters/` | 친구 이미지(`<아이디>.webp`, 600×800). 없으면 화면이 이모지를 보여 준다 |
 | `supabase/migrations/` | Supabase 테이블 생성 SQL |
 | `data/eval/` | 평가 데이터: 도구 선택 41개, 기억 정리 15개, 안전 15개 |
 | `scripts/eval_tools.py` | 도구 선택 평가 |
@@ -57,9 +61,9 @@ cd <저장소 이름>
 | `Procfile` | Cloud Run이 앱을 시작할 때 쓰는 명령 |
 | `AGENTS.md`, `CLAUDE.md` | 코딩 에이전트와 사람이 지키는 작업 규칙 |
 | `.claude/settings.json` | 코딩 에이전트(Claude Code)가 실행하지 못하는 명령과 매번 묻는 명령 |
-| `docs/` | 동작 예시(`examples.md`), 실습별 시작 상태(`start-states.md`), 배포 기록 양식, Supabase 연결 절차, GitHub Actions 배포 권한 절차(`wif-setup.md`), 운영 절차(`runbook.md`)와 카나리 판단 기준(`canary-criteria.md`) 양식 |
-| `starter/` | 실습 단계마다 꺼내 쓰는 워크플로, Dockerfile 예시, 일부러 넣어 보는 변경(`starter/README.md`) |
-| `data/samples/` | 사진 글자 읽기 실습용 일정표 사진 |
+| `docs/` | 동작 예시(`examples.md`), 단계별 시작 상태(`start-states.md`), 배포 기록 양식, Supabase 연결 절차, GitHub Actions 배포 권한 절차(`wif-setup.md`), 운영 절차(`runbook.md`)와 카나리 판단 기준(`canary-criteria.md`) 양식 |
+| `starter/` | 배포 단계마다 꺼내 쓰는 워크플로, Dockerfile 예시, 일부러 넣어 보는 변경(`starter/README.md`) |
+| `data/samples/` | 사진 글자 읽기 시험용 일정표 사진 |
 
 ## 환경변수
 
@@ -79,7 +83,7 @@ cd <저장소 이름>
 | `OCR_ENABLED` | `true`, `false` | 사진 글자 읽기(📷 버튼). 운영체제에 tesseract 프로그램과 한국어 데이터가 있어야 한다 |
 | `COMMIT_SHA` | 커밋 해시 | `/version` 에 표시된다. 자동 배포에서 넣는다 |
 | `BANNER` | 짧은 문구 | 화면 위에 띠로 보이고 `/version` 에도 나온다. 이미지를 새로 만들지 않고 새 리비전을 만들어 볼 때 쓴다 |
-| `SLOW_START_SECONDS` | 초 | 배포 실습용 시작 지연. 포트는 바로 열지만 이 시간 동안 모든 요청(`/health` 포함)에 503을 돌려준다. 기본값 0 |
+| `SLOW_START_SECONDS` | 초 | 배포 시험용 시작 지연. 포트는 바로 열지만 이 시간 동안 모든 요청(`/health` 포함)에 503을 돌려준다. 기본값 0 |
 
 `STORAGE=supabase` 는 `AUTH=supabase` 와 함께 써야 합니다. 로그인 없이 DB에 저장하면 모든 사용자의 데이터가 한 사람 것으로 섞이므로, 앱이 시작하지 않습니다.
 
@@ -94,8 +98,8 @@ cp .env.example .env             # .env 를 열어 값을 채운다. 처음에�
 uvicorn app.main:app --port 8080
 ```
 
-1. 브라우저에서 `http://localhost:8080` 을 열면 캐릭터 만들기 화면이 나옵니다.
-2. 저장하면 캐릭터가 먼저 말을 겁니다.
+1. 브라우저에서 `http://localhost:8080` 을 열면 친구 고르기 화면이 나옵니다.
+2. 친구를 고르면 그 친구가 고향 말투로 먼저 인사합니다. 친구는 언제든 바꿀 수 있고, 바꿔도 대화 기록과 기억, 약속은 이어집니다.
 3. 오른쪽 "이번 턴" 패널에서 메시지마다 아래 내용을 볼 수 있습니다.
    - 고른 도구, 확신도, 이유, 작동한 안전장치
    - 도구 결과
@@ -143,7 +147,7 @@ gcloud run deploy hello --source . --region us-central1 --allow-unauthenticated
 gcloud run deploy friend-agent --source . --region us-central1 --allow-unauthenticated
 ```
 
-에이전트 서비스는 `LLM_API_KEY` 가 없으면 시작하지 않으므로, 키를 넣기 전 첫 배포는 실패합니다. 키를 넣는 방법과 Secret Manager 연결은 교안을 따라 진행합니다.
+에이전트 서비스는 `LLM_API_KEY` 가 없으면 시작하지 않으므로, 키를 넣기 전 첫 배포는 실패합니다. 키를 Secret Manager에 넣고 서비스에 연결한 뒤 다시 배포합니다.
 
 ## 단계별로 켜는 기능
 

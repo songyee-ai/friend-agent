@@ -6,7 +6,7 @@
 """
 import re
 
-from app import when
+from app import tracing, when
 from app.logs import log
 from app.safety import is_sensitive
 
@@ -92,14 +92,21 @@ def update_memories(store, uid, user_message, reply, now, llm):
     known_ids = {m["id"]: m for m in existing}
     known_texts = {m["text"] for m in existing}
     changes = {"added": [], "updated": [], "removed": []}
+    def checked(text):
+        # 안전장치: 날짜와 요일이 어긋난 기억은 코드가 고친다(when.fix_date_label)
+        text, fixed = when.fix_date_label(text, user_message, now)
+        if fixed:
+            log("INFO", "기억 날짜 고침")
+        return text
+
     for item in plan.get("add") or []:
-        text = str(item.get("text") or "").strip()[:200]
+        text = checked(str(item.get("text") or "").strip()[:200])
         kind = item.get("kind") if item.get("kind") in KINDS else "fact"
         if not text or text in known_texts or is_sensitive(text):
             continue
         changes["added"].append(store.add_memory(uid, kind, text))
     for item in plan.get("update") or []:
-        text = str(item.get("text") or "").strip()[:200]
+        text = checked(str(item.get("text") or "").strip()[:200])
         if item.get("id") in known_ids and text and not is_sensitive(text):
             store.update_memory(uid, item["id"], text)
             changes["updated"].append({"id": item["id"], "text": text})
@@ -121,11 +128,15 @@ def maybe_summarize(store, uid, llm):
     batch = pending[:SUMMARIZE_BATCH]
     talk = "\n".join(f"{m['role']}: {m['content']}" for m in batch)
     previous = f"[기존 요약]\n{summary['text']}\n\n" if summary else ""
-    if getattr(llm, "can_reason", False):
-        text = llm.complete_text([{"role": "system", "content": SUMMARY_PROMPT},
-                                  {"role": "user", "content": f"{previous}[대화]\n{talk}"}])
-    else:
-        text = ((summary["text"] + " ") if summary else "") + f"메시지 {len(batch)}개를 주고받았다."
+    # 요약이 필요할 때만 관찰 단위를 연다. 자주 일어나지 않아도 따로 이름을 붙여야 비용이 어디서 나왔는지 나눠 볼 수 있다.
+    with tracing.observe("memory-summary", as_type="generation", model=getattr(llm, "model", None),
+                         input={"messages": len(batch), "has_previous": bool(summary)}) as step:
+        if getattr(llm, "can_reason", False):
+            text = llm.complete_text([{"role": "system", "content": SUMMARY_PROMPT},
+                                      {"role": "user", "content": f"{previous}[대화]\n{talk}"}])
+        else:
+            text = ((summary["text"] + " ") if summary else "") + f"메시지 {len(batch)}개를 주고받았다."
+        tracing.update(step, output=text)
     store.save_summary(uid, text[:2000], batch[-1]["id"])
     log("INFO", "대화 요약 갱신", covered=len(batch))
     return True
