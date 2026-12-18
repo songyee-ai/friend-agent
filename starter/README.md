@@ -1,6 +1,6 @@
-# starter: 실습 단계마다 꺼내 쓰는 파일
+# starter: 배포 단계마다 꺼내 쓰는 파일
 
-처음 배포할 때는 쓰지 않는 파일들이다. 해당 실습을 할 때 저장소 안의 제자리로 복사해 쓴다. 여기 있는 동안에는 GitHub Actions가 실행하지 않는다.
+처음 배포할 때는 쓰지 않는 파일들이다. 해당 단계에 이르면 저장소 안의 제자리로 복사해 쓴다. 여기 있는 동안에는 GitHub Actions가 실행하지 않는다.
 
 | 파일 | 복사할 위치 | 하는 일 |
 | --- | --- | --- |
@@ -21,6 +21,6 @@
 | `incidents/dockerfiles/root-user/` | 루트 `Dockerfile` 로 복사 | 관리자(root)로 실행되는 Dockerfile |
 | `incidents/dockerfiles/port-fixed/` | 루트 `Dockerfile` 로 복사 | 포트를 8000 으로 고정한 Dockerfile. Cloud Run에서 시작 확인에 실패함 |
 
-어느 실습부터 시작하든 필요한 상태와 만드는 방법은 `docs/start-states.md` 에 있다.
+어느 단계부터 시작하든 필요한 상태와 만드는 방법은 `docs/start-states.md` 에 있다.
 
 워크플로가 읽는 값(`GCP_PROJECT_ID`, `WIF_PROVIDER`, `DEPLOY_SA`, `RUNTIME_SA`, `BUILD_SA` 등)은 `docs/wif-setup.md` 절차로 만든다. 액션 버전은 바꾸지 않는다.

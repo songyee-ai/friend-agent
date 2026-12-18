@@ -1,12 +1,12 @@
-# 실습별 시작 상태
+# 단계별 시작 상태
 
-실습은 어느 것부터 시작해도 된다. 각 실습을 시작하기 전에 아래 표의 "필요한 상태"가 갖춰져 있는지 확인하고, 없으면 "만드는 방법"대로 먼저 만든다. 앞 실습을 이미 했다면 확인만 하고 넘어간다.
+단계는 어느 것부터 시작해도 된다. 각 단계를 시작하기 전에 아래 표의 "필요한 상태"가 갖춰져 있는지 확인하고, 없으면 "만드는 방법"대로 먼저 만든다. 앞 단계를 이미 했다면 확인만 하고 넘어간다.
 
-표는 위에서 아래로 쌓인다. 예를 들어 "Dockerfile" 실습을 하려면 그 위 칸들의 상태가 모두 필요하다.
+표는 위에서 아래로 쌓인다. 예를 들어 "Dockerfile" 단계를 하려면 그 위 칸들의 상태가 모두 필요하다.
 
-| 실습 | 필요한 상태 (이 칸에서 새로 더해지는 것) | 만드는 방법 | 걸리는 시간 |
+| 단계 | 필요한 상태 (이 칸에서 새로 더해지는 것) | 만드는 방법 | 걸리는 시간 |
 | --- | --- | --- | --- |
-| Cloud Run 첫 배포 ① | 없음. Google Cloud 가입, 프로젝트, gcloud 설치를 이 실습 안에서 한다 | | |
+| Cloud Run 첫 배포 ① | 없음. Google Cloud 가입, 프로젝트, gcloud 설치를 이 단계 안에서 한다 | | |
 | Cloud Run 첫 배포 ② | Google Cloud 프로젝트, gcloud 로그인과 프로젝트·리전 설정, API 4개 사용 설정, 템플릿으로 만든 내 저장소 | 아래 A | 20~40분 |
 | | `friend-agent` 서비스가 비밀값 `llm-api-key` 를 참조해 배포되어 있음 | 아래 B | 15분 |
 | 자동 배포 | (위와 같음) | | |
@@ -19,14 +19,14 @@
 | 무중단 배포 | 저장소 루트의 `Dockerfile` 로 만든 이미지 `friend-agent:local`. 내 컴퓨터의 Docker로만 진행하므로 Google Cloud 쪽 상태는 없어도 된다 | 저장소 루트에서 `docker build -t friend-agent:local .` | 5분 |
 | 블루그린과 카나리 | Actions에서 이미지를 만들어 배포하는 `deploy.yml`, Artifact Registry 저장소 `friend-agent` 와 쓰기 권한, 저장소 변수 `AR_REPO` | 아래 G | 15분 |
 | | Supabase 시험용 프로젝트(테이블, 익명 로그인) | `docs/supabase.md` 1단계 | 15분 |
-| 그 뒤의 실습 | `deploy.yml` 의 배포 단계에 `/health` 시작 확인 설정 | 아래 H | 5분 |
+| 그 뒤의 단계 | `deploy.yml` 의 배포 단계에 `/health` 시작 확인 설정 | 아래 H | 5분 |
 | | staging·production 서비스가 Supabase(데이터베이스와 익명 로그인)에 연결됨 | 아래 I | 40분 |
 
-Supabase(데이터베이스와 익명 로그인)는 "무중단 배포" 실습에서 시험용 프로젝트를 만들어 내 컴퓨터의 컨테이너에 붙이고, "블루그린과 카나리" 실습에서 staging·production 서비스에 연결한다. 시작 확인 설정(H)도 "블루그린과 카나리" 실습 안에서 한다. 그 전 실습은 모두 Supabase 없이 진행한다(서버 메모리 저장). 구글 로그인은 "공개 준비" 실습에서 더한다. 붙이는 절차는 `docs/supabase.md`.
+Supabase(데이터베이스와 익명 로그인)는 "무중단 배포" 단계에서 시험용 프로젝트를 만들어 내 컴퓨터의 컨테이너에 붙이고, "블루그린과 카나리" 단계에서 staging·production 서비스에 연결한다. 시작 확인 설정(H)도 "블루그린과 카나리" 단계 안에서 한다. 그 전 단계는 모두 Supabase 없이 진행한다(서버 메모리 저장). 구글 로그인은 "공개 준비" 단계에서 더한다. 붙이는 절차는 `docs/supabase.md`.
 
 ## A. Google Cloud와 저장소
 
-1. Google Cloud 무료 체험 가입, 프로젝트 만들기, gcloud 설치와 `gcloud init` 은 "Cloud Run 첫 배포 ①" 교안의 Google Cloud 시작하기 섹션을 따른다.
+1. Google Cloud 무료 체험 가입, 프로젝트 만들기, gcloud 설치와 `gcloud init` 은 Google Cloud 공식 안내(https://cloud.google.com/sdk/docs/install)를 따른다.
 2. 기본 리전과 API:
 
 ```text
@@ -45,7 +45,7 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 PROJECT_ID=$(gcloud config get-value project)
 PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
 
-# 기본 실행 계정이 비밀값 하나를 읽을 수 있게 한다 (실행용 전용 계정은 "자동 배포" 실습에서 만든다)
+# 기본 실행 계정이 비밀값 하나를 읽을 수 있게 한다 (실행용 전용 계정은 "자동 배포" 단계에서 만든다)
 gcloud secrets add-iam-policy-binding llm-api-key \
   --member "serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
   --role roles/secretmanager.secretAccessor
@@ -82,7 +82,7 @@ gcloud run deploy friend-agent-staging --source . --region us-central1 --allow-u
   --min-instances 0 --max-instances 1
 ```
 
-수업에서는 staging 용 키를 따로 만들어 사용 한도를 낮게 걸기도 한다. 이때는 비밀값 이름을 바꾸고, 실행용 계정에 그 비밀값 읽기 권한을 준다.
+staging 용 키를 따로 만들어 사용 한도를 낮게 걸어 둘 수도 있다. 이때는 비밀값 이름을 바꾸고, 실행용 계정에 그 비밀값 읽기 권한을 준다.
 
 ## F. Dockerfile
 
