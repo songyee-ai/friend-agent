@@ -222,9 +222,17 @@ PR: https://github.com/songyee-ai/friend-agent/pull/11 (`fix/dialect-mixing` →
 
 ### 화면 캡처
 
-- Langfuse에서 version으로 나눈 트레이스 목록: [채울 곳: 캡처]
-- 새 리비전에서 친구를 바꾼 직후의 대화 화면: [채울 곳: 캡처]
-- 새 리비전 트레이스의 `reply` 입력(앞 친구의 말이 system 기록으로 들어간 모습): [채울 곳: 캡처]
+**Langfuse 트레이스 목록.** 같은 메시지가 두 리비전에 하나씩 들어가 있고, Version 열에서 `00010-hfk`와 `00011-kg8`로 나뉜다. 리비전별 집계는 이 값으로 나눴다.
+
+![Langfuse 트레이스 목록. 같은 메시지가 두 리비전에 하나씩 들어가 있다](docs/report/langfuse-versions.jpg)
+
+**새 리비전에서 친구를 바꾼 직후의 대화.** 공주 한결이 "-지유", "-구먼유"로 답한 뒤 강릉 다래로 바꿨다. 다래의 답에는 충청식 말끝이 없다. 캡처용으로 같은 장면을 새 게스트 계정으로 한 번 더 보내 찍었다.
+
+![새 리비전에서 한결에서 다래로 바꾼 직후의 대화 화면](docs/report/chat-after-switch.jpg)
+
+**새 리비전 트레이스의 `reply` 입력.** 앞 친구 한결의 말이 `assistant` 차례가 아니라 "[친구를 바꾸기 전 대화]"라는 system 기록 안에 "한결(공주): ..."처럼 화자와 함께 들어가 있다. `assistant` 차례에는 다래가 한 말만 있다([트레이스](https://us.cloud.langfuse.com/project/cmxo570ki0aoxad0e177s6do4/traces/5d5b6420d3ca04f87bd73c35c7420ab2)).
+
+![reply 단계 입력. 앞 친구의 말이 system 기록으로 묶여 있다](docs/report/reply-input.jpg)
 
 ### 판단
 
