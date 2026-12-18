@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FAF6EE">
-<title>AI 친구</title>
+<title>말씨 · AI 친구</title>
+<link rel="icon" href="/static/characters/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
@@ -104,9 +105,7 @@ p{margin:0}
 .shell{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--color-desk)}
 .hdr{flex:none;position:relative;z-index:10;display:grid;align-items:center;gap:12px 20px;padding:12px 24px 0;
   grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"logo band . meta" "nav nav nav nav"}
-.logo{grid-area:logo;display:flex;align-items:center;gap:6px;font:32px/1 var(--font-display);color:var(--color-primary-logo);
-  -webkit-text-stroke:1.6px var(--color-ink);paint-order:stroke fill;text-shadow:2px 2px 0 var(--color-ink);letter-spacing:-.01em;white-space:nowrap}
-.logo svg{width:34px;height:30px;flex:none}
+.logo{grid-area:logo;width:114px;height:auto;align-self:center}
 .ai-band{grid-area:band;display:inline-flex;align-items:center;gap:6px;justify-self:start;font-size:12.5px;font-weight:700;
   background:#FFF1BF;border:var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
 .ai-band svg{width:16px;height:16px;flex:none}
@@ -142,12 +141,11 @@ p{margin:0}
 .credit.low{background:#FFD8CC}
 .credit.low b{color:var(--color-danger-ink)}
 .coin{width:16px;height:16px;flex:none}
-.charge{border:var(--line);background:var(--color-surface);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:800;box-shadow:2px 2px 0 var(--color-ink)}
 /* 머리의 작은 알약 버튼들은 같은 반응을 쓴다: 올리면 살짝 들리고, 누르면 그림자가 사라진다 */
-.loc,.credit,.charge,.acct{transition:transform .12s ease,box-shadow .12s ease,background-color .12s ease}
-.loc:hover,.charge:hover,.credit:hover,.acct:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--color-ink)}
-.loc:active,.charge:active,.credit:active,.acct:active{transform:translate(1px,1px);box-shadow:0 0 0 var(--color-ink)}
-.charge:hover,.acct:hover{background:var(--color-selected)}
+.loc,.credit,.acct{transition:transform .12s ease,box-shadow .12s ease,background-color .12s ease}
+.loc:hover,.credit:hover,.acct:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--color-ink)}
+.loc:active,.credit:active,.acct:active{transform:translate(1px,1px);box-shadow:0 0 0 var(--color-ink)}
+.acct:hover{background:var(--color-selected)}
 .acct{display:inline-flex;align-items:center;gap:6px;border:var(--line);background:var(--color-surface);border-radius:999px;padding:5px 10px 5px 6px;
   font-size:12.5px;font-weight:700;max-width:170px;box-shadow:2px 2px 0 var(--color-ink)}
 .acct .dot{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--color-ink);display:grid;place-items:center;background:var(--color-accent-blue);font-size:12px;flex:none}
@@ -184,7 +182,7 @@ p{margin:0}
   animation:stickIn .45s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--i,0) * 70ms)}
 .fcard:hover,.fcard:focus-within{transform:rotate(0deg) translate(-1px,-3px);box-shadow:var(--shadow-lift)}
 .fcard .tape{top:-12px;left:-16px;transform:rotate(-28deg);--tape:var(--tapec)}
-.fcard.current{border:3px solid var(--color-primary);background:var(--color-selected);box-shadow:4px 4px 0 var(--color-ink)}
+.fcard.current{border:3px solid #FF7E40;background:#FFF5EB;box-shadow:4px 4px 0 var(--color-ink)}
 .fcard.current .ph .say,.fcard.current .ph .say::before{background:#fff}
 .cur-badge{position:absolute;top:-16px;left:50%;transform:translateX(-50%);z-index:2;font:14px/1.2 var(--font-display);white-space:nowrap;
   background:var(--color-secondary);border:var(--line);border-radius:999px;padding:4px 12px;box-shadow:2px 2px 0 var(--color-ink)}
@@ -218,9 +216,9 @@ p{margin:0}
 .profile{position:relative;background:var(--color-surface);border:var(--line);border-radius:16px;padding:14px 14px 18px;box-shadow:var(--shadow-big);transform:rotate(-1deg);margin-top:6px}
 .profile .tape{top:-12px;left:30%;transform:rotate(-4deg);--tape:var(--tapec)}
 .profile .badge{right:2px;top:6px;width:72px;height:72px;transform:rotate(10deg)}
-/* 사진 높이는 화면 높이에 맞춰 줄여서, 낮은 화면에서도 왼쪽 열에 세로 스크롤이 생기지 않게 한다 */
-.profile .pic.square{aspect-ratio:auto;height:clamp(140px,22vh,236px)}
-.profile .pic.square img{object-position:50% 12%}
+/* 세로형 원본의 머리부터 턱까지 보이도록 정사각형을 유지한다. */
+.profile .pic.square{max-width:210px;margin:auto}
+.profile .pic.square img{object-position:50% 25%}
 .profile .nm{font-size:28px;text-align:center;margin-top:12px}
 .profile .aj,.profile .ht{text-align:center}
 .profile .tags{justify-content:center}
@@ -236,7 +234,7 @@ p{margin:0}
 .swbtn .pic{width:min(42px,calc(100% - 6px));height:auto;aspect-ratio:1/1;transition:transform .15s}
 .swbtn .pic .emo{font-size:22px}
 .swbtn:hover .pic{transform:translateY(-3px) rotate(-4deg)}
-.swbtn[aria-current="true"] .pic{box-shadow:0 0 0 3px var(--color-primary)}
+.swbtn[aria-current="true"] .pic{box-shadow:0 0 0 3px #FF7E40}
 .swbtn small{font-size:11px;color:var(--color-primary-ink);font-weight:800;line-height:1;white-space:nowrap}
 .switcher .btn{margin-top:12px}
 
@@ -283,11 +281,12 @@ p{margin:0}
 .empty-chat h2{font:20px/1.3 var(--font-display);margin:6px 0}
 .empty-chat p{color:var(--color-text-muted);margin-bottom:16px}
 
-.composer{flex:none;padding:10px 18px 16px;border-top:2px dashed var(--color-ink);background:rgba(250,246,238,.92)}
+.composer{flex:none;padding:10px 18px 16px;border-top:1px solid #D9D2C5;background:rgba(250,246,238,.92)}
 .composer-in{max-width:780px;margin:0 auto}
 .lowband{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border:var(--line);border-radius:12px;background:#FFD8CC;font-size:13px;font-weight:700}
 .lowband .btn{margin-left:auto}
-/* 추천 질문: 모든 폭에서 한 줄. 넘치면 가로로 밀어 보고, 더 있는 쪽 끝을 흐리게 해서 잘린 것을 알린다 */
+/* 데스크톱은 가로 스크롤, 모바일은 두 개씩 먼저 보여 주고 펼친다. */
+#moreQuestions,.questions:has(.suggest:empty){display:none}
 .suggest{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding:5px 4px 12px;margin:0 -4px;
   scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding:0 24px}
 .suggest::-webkit-scrollbar{display:none}
@@ -301,7 +300,7 @@ p{margin:0}
 .suggest button:disabled{opacity:.5;box-shadow:none;cursor:not-allowed}
 .suggest button:focus-visible{outline-offset:-5px}
 .box{display:flex;gap:8px;align-items:flex-end;background:var(--color-surface);border:var(--line);border-radius:14px;padding:7px 7px 7px 10px;box-shadow:var(--shadow)}
-.box:focus-within{box-shadow:var(--shadow-lift);outline:3px dashed var(--color-ink);outline-offset:3px}
+.box:focus-within{box-shadow:var(--shadow-lift);outline:2px solid var(--color-primary);outline-offset:2px}
 .box textarea{flex:1;min-width:0;border:0;outline:0;resize:none;max-height:140px;padding:8px 4px;background:transparent;font-size:15px;line-height:1.45}
 .box textarea:disabled{cursor:not-allowed}
 .photo{border:var(--line);background:#FFF6D6;width:40px;height:40px;border-radius:12px;font-size:18px;flex:none;display:grid;place-items:center}
@@ -347,12 +346,7 @@ p{margin:0}
 .rem .x{flex:none;align-self:center}
 .empty{color:var(--color-text-muted);font-size:13.5px;padding:6px 2px;line-height:1.55}
 .postits .empty{grid-column:1 / -1}  /* 포스트잇 격자의 한 칸이 아니라 줄 전체를 쓴다 */
-.dev-entry{background:var(--color-surface);border:var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
-.dev-entry h2{font:15px/1.3 var(--font-display);text-align:center;margin-bottom:10px}
-.dev-entry .term{display:flex;align-items:center;gap:10px;background:var(--color-dev-bg);border:2px solid var(--color-ink);border-radius:10px;padding:8px 8px 8px 12px;
-  color:var(--color-dev-accent);font:700 13px/1.2 var(--font-mono)}
-.dev-entry .term button{margin-left:auto;border:1.5px solid #5B6780;background:#2E3647;color:var(--color-dev-text);border-radius:8px;padding:5px 10px;font:700 12px/1.2 var(--font-mono)}
-.dev-entry .term button:hover{background:#3A4458}
+
 
 /* ── 기억과 약속 화면 ─────────────────────────────── */
 .memgrid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:26px;margin-top:26px;align-items:start}
@@ -363,8 +357,9 @@ p{margin:0}
 .pc-h .btn{margin-left:auto}
 .panel-card .postits{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:20px}
 .panel-card .postit{min-height:130px}
-.danger-zone{border-color:var(--color-danger);background:var(--color-danger-bg);box-shadow:4px 4px 0 var(--color-danger)}
-.danger-zone h2{color:var(--color-danger-ink)}
+.danger-zone summary{cursor:pointer;font-weight:700}
+.danger-zone[open]{border-color:var(--color-danger);background:var(--color-danger-bg)}
+.danger-zone[open] summary{color:var(--color-danger-ink);margin-bottom:12px}
 .danger-zone p{font-size:14px;margin-bottom:14px}
 
 /* ── 결제 결과 ─────────────────────────────────────── */
@@ -397,7 +392,6 @@ p{margin:0}
 .rings{position:absolute;left:12px;top:22px;bottom:22px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
 .rings i{display:block;width:34px;height:12px;border:2.5px solid var(--color-ink);border-radius:999px;background:linear-gradient(#E9E4DA,#B9B1A4)}
 .m-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-right:40px}
-.m-head .sticker{background:#FFF1BF;transform:rotate(4deg)}
 .compare{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:22px 0 20px}
 .polaroid{position:relative;background:var(--color-surface);border:var(--line);padding:10px 10px 12px;box-shadow:var(--shadow);text-align:center;max-width:190px;justify-self:center;width:100%}
 .polaroid:first-child{transform:rotate(-3deg)}
@@ -504,14 +498,19 @@ p{margin:0}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* 개발용 패널이 꺼진 환경 */
-body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!important}
+body.no-dev [data-dev],body.no-dev #panel{display:none!important}
 
 /* ── 반응형 ───────────────────────────────────────── */
 @media (min-width:768px) and (max-height:760px){
   /* 낮은 노트북 화면: 왼쪽 열이 세로로 넘치지 않게 프로필을 더 조인다 */
-  .profile .pic.square{height:clamp(110px,18vh,180px)}
-  .profile .nm{font-size:24px;margin-top:8px}
-  .profile{padding-bottom:14px}
+  .profile:not(.profile-empty){display:grid;grid-template-columns:110px 1fr;gap:4px 10px;align-items:center;padding:12px}
+  .profile .pic.square{grid-row:1 / span 3}
+  .profile .badge{width:40px;height:40px;top:94px;left:90px}
+  .profile .nm{font-size:23px;margin:0}
+  .profile .aj,.profile .ht{font-size:12px;margin:0;word-break:keep-all}
+  .profile .tags,.profile .intro{grid-column:1 / -1}
+  .profile .tags{margin-top:6px}
+  .profile .intro{margin-top:4px}
 }
 @media (min-width:1280px){
   body.dev-open .app{margin-right:436px}
@@ -538,15 +537,13 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
   .app{margin:0;border:0;border-radius:0;background:none}
   .hdr{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"logo meta" "band band";padding:8px 14px 0;gap:8px 8px;
     background:var(--color-bg-paper);border-bottom:var(--line)}
-  .logo{font-size:24px}
-  .logo svg{width:26px;height:22px}
+  .logo{width:90px}
   .tabs{display:none}
   .meta{gap:6px;min-width:0}
   .loc{min-width:0;flex:0 1 auto;padding:5px 9px;font-size:12px;gap:3px}
   .credits{gap:5px;flex:none}
   .credit{padding:5px 9px;font-size:12px;gap:4px}
-  .credit-t,.charge-t{display:none}
-  .charge{width:30px;height:30px;padding:0;display:grid;place-items:center;font-size:16px;line-height:1}
+  .credit-t{display:none}
   .acct{width:32px;height:32px;padding:0;justify-content:center;flex:none}
   .acct .dot{border:0;background:none;width:auto;height:auto;font-size:15px}
   .acct .lbl{display:none}
@@ -554,21 +551,24 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
   .page{padding:20px 14px 32px}
   .h1{font-size:22px}
   .lead{font-size:14px}
-  .hero{margin:4px 0 18px;gap:16px}
-  .hero-card{padding:16px 18px;transform:rotate(-.6deg);width:100%}
+  .hero{margin:0 0 14px}
+  .hero .memo,.hero-card .star,.hero-card .tape.t2{display:none}
+  .hero-card{width:100%;padding:10px 14px;box-shadow:var(--shadow);transform:none}
+  .hero-card .lead{margin-top:3px;font-size:13px}
+  .nowbar:not([hidden]){background:#FFF5EB;border-color:#FF7E40;margin-bottom:4px}
+  .nowbar .btn{margin-left:auto}
+  .fgrid .fcard.current,.fcard .tags{display:none}
+  .fcard .intro{margin:4px 0 6px;padding-left:6px}
+  .fcard .ht,.fcard .aj{margin-top:2px}
   .hero-card .tape{left:-8px}
-  .hero-card .tape.t2{right:-6px}
-  .memo .tape{right:-6px}
-  .hero-card .h1{font-size:28px}
-  .memo{width:100%;transform:none;padding:12px 14px;gap:12px}
-  .memo-v{font-size:18px}
+  .hero-card .h1{font-size:23px}
   .nowbar{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--color-surface);border:var(--line);border-radius:12px;padding:8px 12px;box-shadow:var(--shadow);font:16px/1.3 var(--font-display);margin-bottom:18px}
   .nowbar .pic{width:30px;height:30px}
   .nowbar .pic .emo{font-size:16px}
   .fgrid{grid-template-columns:minmax(0,1fr);gap:18px}
   .fcard{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:14px;padding:12px 12px 12px;transform:none}
   .fcard:hover{transform:translate(-1px,-2px)}
-  .fcard .ph{grid-row:1 / span 6;margin:0;align-self:start}
+  .fcard .ph{grid-row:1 / span 5;margin:0;align-self:start}
   .fcard > :not(.ph):not(.tape):not(.cur-badge){grid-column:2}
   .fcard .tape{width:52px;height:16px;top:-8px;left:-10px}
   .ph .say{display:none}
@@ -594,8 +594,13 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
   .pic.ava .emo{font-size:17px}
   .bubble{font-size:14px;padding:9px 12px}
   .composer{padding:8px 10px 10px}
-  .suggest{margin:0 -10px;padding:5px 10px 10px}
-  .suggest button{font-size:12px}
+  .questions{display:flex;align-items:flex-start;gap:6px}
+  .questions .suggest{min-width:0;flex:1;margin:0;padding:4px 3px 10px;mask-image:none}
+  .questions .suggest button{font-size:12px;min-width:0;max-width:100%;padding:7px 7px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  .questions .suggest:not(.expanded) button{flex-shrink:1}
+  .questions .suggest:not(.expanded) button:nth-child(n+3){display:none}
+  .questions .suggest.expanded{flex-wrap:wrap;max-height:24dvh;overflow-y:auto}
+  #moreQuestions{display:block;margin-top:4px;flex:none;background:var(--color-secondary)}
   .tabbar{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--color-bg-paper);border-top:var(--line)}
   body.no-dev .tabbar{grid-template-columns:repeat(3,1fr)}
   .tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid transparent;background:transparent;border-radius:12px;padding:5px 2px;font:13px/1.2 var(--font-display);color:var(--color-ink)}
@@ -623,10 +628,9 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
 }
 @keyframes sheet{from{transform:translateY(100%)}}
 @media (max-width:360px){
-  .logo svg{display:none}
   .hdr{padding:8px 10px 0;gap:8px 6px}
   .ai-band{margin:0 -10px}
-  .logo{font-size:22px}
+  .logo{width:78px}
   .meta{gap:4px}
   .credits{gap:4px}
   .loc,.credit{padding:5px 7px}
@@ -643,10 +647,7 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
 <!--ENV_BANNER-->
 <div class="shell" id="shell">
   <header class="hdr">
-    <div class="logo">
-      <span>AI 친구</span>
-      <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M20 3C10 3 3 9 3 16.5c0 4 2 7.4 5.3 9.7L7 31.5l7-3.6c1.9.6 3.9.9 6 .9 10 0 17-6 17-13.3S30 3 20 3z" fill="#fff" stroke="#1F1B18" stroke-width="2.4" stroke-linejoin="round"/><circle cx="13" cy="16.5" r="2.2" fill="#1F1B18"/><circle cx="20" cy="16.5" r="2.2" fill="#1F1B18"/><circle cx="27" cy="16.5" r="2.2" fill="#1F1B18"/></svg>
-    </div>
+    <img class="logo" src="/static/characters/brand/malssi.svg" alt="말씨" width="114" height="38">
     <p class="ai-band" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 22 20.5H2z" fill="#FFD15B" stroke="#1F1B18" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#1F1B18" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="#1F1B18"/></svg>AI 친구 서비스 · 사투리는 연출된 말투입니다</p>
     <nav class="tabs" aria-label="주요 메뉴">
       <button type="button" data-view="friends">친구 고르기</button>
@@ -659,9 +660,8 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
       <div class="credits">
         <button type="button" class="credit" id="credit" data-shop aria-label="크레딧 안내와 충전">
           <svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#FFB72B" stroke="#1F1B18" stroke-width="2"/><path d="M10 5.5v9M7.5 8h4a1.5 1.5 0 010 3h-3a1.5 1.5 0 000 3h4" fill="none" stroke="#1F1B18" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <span><span class="credit-t">크레딧 </span><b id="creditNum">-</b></span>
+          <span><b id="creditNum">-</b><span class="credit-t"> 크레딧</span></span><span aria-hidden="true">＋</span>
         </button>
-        <button type="button" class="charge" data-shop aria-label="크레딧 충전">+<span class="charge-t">충전</span></button>
       </div>
       <button type="button" class="acct" id="acctBtn" aria-label="내 계정" title="내 계정"><span class="dot" aria-hidden="true">👤</span><span class="lbl" id="acctLbl">계정</span></button>
     </div>
@@ -673,19 +673,19 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
       <div class="hero">
         <div class="hero-card">
           <span class="tape" aria-hidden="true"></span><span class="tape t2" aria-hidden="true"></span>
-          <h1 class="h1" id="friendsTitle">내 AI 친구 고르기</h1>
-          <p class="lead">언제든 대화 상대를 바꿀 수 있어요. 대화 기록과 기억은 그대로 이어집니다.</p>
+          <h1 class="h1" id="friendsTitle">친구 고르기</h1>
+          <p class="lead">친구를 바꿔도 대화와 기억, 약속은 이어져요.</p>
           <svg class="star s1" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="#FFD15B" stroke="#1F1B18" stroke-width="1.6" stroke-linejoin="round"/></svg>
           <svg class="star s2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="#F8C6D8" stroke="#1F1B18" stroke-width="1.6" stroke-linejoin="round"/></svg>
         </div>
         <div class="memo">
           <span class="tape" aria-hidden="true"></span>
           <div>
-            <p class="memo-k">사용자 거주지 설정</p>
+            <p class="memo-k">내 날씨 지역</p>
             <p class="memo-v"><span class="locName">-</span> <span aria-hidden="true">📍</span></p>
             <p class="memo-n">날씨·미세먼지 기준 · 친구 고향과 무관</p>
           </div>
-          <button type="button" class="btn" data-loc aria-label="거주지 변경">변경</button>
+          <button type="button" class="btn" data-loc aria-label="날씨 지역 변경">지역 변경</button>
         </div>
       </div>
       <div class="nowbar" id="nowbar" hidden></div>
@@ -700,7 +700,7 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
         <div class="switcher">
           <h2>다른 친구와 이야기하기</h2>
           <div class="swrow" id="swrow"></div>
-          <button type="button" class="btn block" data-view="friends">친구 바꾸기 <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" class="btn block" data-view="friends">친구 목록 <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </aside>
 
@@ -709,7 +709,10 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
         <div class="chat" id="chat"><div class="thread" id="thread" role="log" aria-label="대화 기록"></div></div>
         <div class="composer"><div class="composer-in">
           <div class="lowband" id="lowBand" hidden><span><span aria-hidden="true">💳</span> 크레딧이 얼마 남지 않았어요</span><button type="button" class="btn small yellow" data-shop>크레딧 충전</button></div>
-          <div class="suggest" id="suggest" role="group" aria-label="추천 질문"></div>
+          <div class="questions">
+            <div class="suggest" id="suggest" role="group" aria-label="추천 질문"></div>
+            <button type="button" class="btn small" id="moreQuestions" aria-controls="suggest" aria-expanded="false">질문 더보기</button>
+          </div>
           <form class="box" id="form">
             <button type="button" class="photo" id="photoBtn" aria-label="사진에서 글자 읽기" title="사진에서 글자 읽기" hidden>📷</button>
             <input type="file" id="photoInput" accept="image/*" hidden>
@@ -722,14 +725,10 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
 
       <aside class="col col-r" aria-label="기억과 약속 스크랩북">
         <div class="scrap">
-          <div class="scrap-h"><h2>기억과 약속 스크랩북</h2><button type="button" class="btn small" data-view="memory">전체 보기</button></div>
+          <div class="scrap-h"><h2>기억과 약속 스크랩북</h2><button type="button" class="btn small" data-view="memory" aria-label="기억과 약속 보기">전체 보기</button></div>
           <ul class="postits" id="scrapMem"></ul>
           <h3 class="sub-h">다가오는 약속</h3>
           <ul class="rems" id="scrapRem"></ul>
-        </div>
-        <div class="dev-entry">
-          <h2>개발자 디버그 패널</h2>
-          <div class="term"><span>[Dev Mode]</span><button type="button" data-dev aria-controls="panel" aria-expanded="false">열기/닫기</button></div>
         </div>
       </aside>
     </section>
@@ -748,11 +747,11 @@ body.no-dev [data-dev],body.no-dev .dev-entry,body.no-dev #panel{display:none!im
             <div class="pc-h"><h2>약속 목록</h2></div>
             <ul class="rems" id="remList"></ul>
           </div>
-          <div class="panel-card danger-zone">
-            <div class="pc-h"><h2>내 데이터 전체 삭제</h2></div>
+          <details class="panel-card danger-zone">
+            <summary>내 데이터 관리 및 전체 삭제</summary>
             <p>친구 선택, 대화 기록, 기억, 약속을 모두 지웁니다. 되돌릴 수 없습니다.</p>
             <button type="button" class="btn danger" id="deleteAll">내 데이터 모두 삭제</button>
-          </div>
+          </details>
         </div>
       </div>
     </div></section>
@@ -818,7 +817,6 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "
 const TOOL_SUGGEST = ["내일 날씨 어때?", "내일 아침 8시에 물 마시라고 알려 줘"];
 // 기능 아이콘: 이모지는 운영체제마다 모양이 달라(윈도우의 🔄은 파란 네모) 먹선 SVG로 그린다
 const ICON_SWITCH = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ICON_WARN = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 22 20.5H2z" fill="#FFD15B" stroke="#1F1B18" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#1F1B18" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="#1F1B18"/></svg>`;
 const ICON_CLOCK = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#fff" stroke="#1F1B18" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="#1F1B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const THRESHOLD = 0.6;
 // 친구별 포인트 색(화면 장식용). 서버 값이 아니므로 모르는 아이디는 기본색을 쓴다
@@ -987,8 +985,9 @@ $("#acctBtn").onclick = () => {
 function friendCard(p, i) {
   const cur = saved && p.id === character.id;
   const [tone, tape] = toneOf(p.id);
+  const label = cur ? "대화 계속하기" : saved ? p.name + " 선택" : "대화 시작";
   return `<article class="fcard${cur ? " current" : ""}" style="--tone:${tone};--tapec:${tape};--i:${i};--r:${ROT[i % ROT.length]}deg" aria-labelledby="fc-${esc(p.id)}">
-    ${cur ? `<span class="cur-badge">현재 대화 중인 친구 <span aria-hidden="true">💙</span></span>` : ""}
+    ${cur ? `<span class="cur-badge">대화 중 <span aria-hidden="true">✓</span></span>` : ""}
     <span class="tape" aria-hidden="true"></span>
     <div class="ph"><div class="ph-img">${portrait(p, "square")}${symbolSticker(p, "town")}</div><p class="say" aria-hidden="true"><span>${esc(p.greeting)}</span></p></div>
     <h2 class="nm" id="fc-${esc(p.id)}">${esc(p.name)}</h2>
@@ -997,7 +996,7 @@ function friendCard(p, i) {
     <ul class="tags" aria-label="특징">${(p.tags || []).map(t => `<li>#${esc(t)}</li>`).join("")}</ul>
     <p class="intro">${esc(p.intro)}</p>
     <button type="button" class="btn block${cur ? " primary" : ""}" data-pick="${esc(p.id)}"
-      aria-label="${esc(withGwa(p.name))} ${cur ? "대화 계속하기" : "대화하기"}">${cur ? "대화 계속하기" : "대화하기"}</button>
+      aria-label="${esc(saved && !cur ? label : withGwa(p.name) + " " + label)}">${esc(label)}</button>
   </article>`;
 }
 function paint() {
@@ -1005,7 +1004,7 @@ function paint() {
   $("#fgrid").innerHTML = list.map(friendCard).join("");
   const c = character, [tone, tape] = toneOf(c.id);
   $("#nowbar").hidden = !saved;
-  $("#nowbar").innerHTML = saved ? `${portrait(c)}<span>현재 대화 중: ${esc(c.city)} ${esc(c.name)}</span>` : "";
+  $("#nowbar").innerHTML = saved ? `${portrait(c)}<span>${esc(withGwa(c.name))} 대화 중</span><button type="button" class="btn small" data-pick="${esc(c.id)}">대화 계속하기</button>` : "";
 
   $("#profile").innerHTML = saved ? `<div class="profile" style="--tone:${tone};--tapec:${tape}">
       <span class="tape" aria-hidden="true"></span>${symbolSticker(c, "badge")}
@@ -1022,11 +1021,13 @@ function paint() {
   }).join("");
 
   $("#mhead").innerHTML = saved ? `${portrait(c)}<div><div class="t">${esc(c.name)} ${c.sticker && !failedImg.has(c.sticker) ? `<img class="sym-inline" src="${esc(c.sticker)}" alt="" aria-hidden="true">` : `<span aria-hidden="true">${esc(c.avatar)}</span>`}</div><div class="s">${esc(c.hometown)}</div></div>
-      <button type="button" class="btn small" data-view="friends" aria-label="대화할 친구 바꾸기">바꾸기</button>`
+      <button type="button" class="btn small" data-view="friends" aria-label="친구 목록">친구 목록</button>`
     : `<div><div class="t">대화할 친구를 골라 주세요</div></div><button type="button" class="btn small primary" data-view="friends">고르기</button>`;
 
   const chips = saved ? [...(c.suggestions || []), ...TOOL_SUGGEST] : [];
   $("#suggest").innerHTML = chips.map(s => `<button type="button">${esc(s)}</button>`).join("");
+  expandQuestions(false);
+  $("#moreQuestions").hidden = chips.length <= 2;
   $("#suggest").scrollLeft = 0; suggestFade();
   for (const b of $("#suggest").children) suggestWatch.observe(b);  // 글꼴이 늦게 적용되어 칩 폭만 바뀌어도 다시 계산한다
   $("#input").disabled = !saved;
@@ -1054,7 +1055,7 @@ function polaroidMini(p, label) {
 function askSwitch(from, to) {
   const rings = `<div class="rings" aria-hidden="true">${"<i></i>".repeat(9)}</div>`;
   return openModal(`${rings}<button type="button" class="m-x" data-value="cancel" aria-label="닫기">×</button>
-    <div class="m-head"><h2 class="m-title" id="mT">친구 바꾸기 ${ICON_SWITCH}</h2><span class="sticker" aria-hidden="true">${ICON_WARN}꼭 확인해 주세요</span></div>
+    <div class="m-head"><h2 class="m-title" id="mT">${esc(withRo(to.name))} 바꿀까요? ${ICON_SWITCH}</h2></div>
     <p class="sr-only">${esc(from.name)}에서 ${esc(withRo(to.name))} 대화 상대를 바꿉니다.</p>
     <div class="compare" aria-hidden="true">
       ${polaroidMini(from, "지금 대화 중")}
@@ -1065,11 +1066,10 @@ function askSwitch(from, to) {
     <ul class="checklist">
       <li>대화 기록은 그대로 남고, 친구가 바뀐 지점이 표시됩니다.</li>
       <li>지금까지의 기억과 약속은 새 친구 ${esc(to.name)}에게 이어집니다.</li>
-      <li>언제든 다른 친구로 다시 바꿀 수 있습니다.</li>
       <li class="warn">AI 친구이며, 사투리는 연출된 말투입니다.</li>
     </ul>
     <div class="m-actions"><button type="button" class="btn" data-value="cancel">취소</button>
-      <button type="button" class="btn primary" data-value="ok" data-autofocus>${esc(withGwa(to.name))} 대화 시작하기</button></div>`, {cls: "notebook"});
+      <button type="button" class="btn primary" data-value="ok" data-autofocus>${esc(withRo(to.name))} 바꾸기</button></div>`, {cls: "notebook"});
 }
 let picking = false;  // 친구 고르기 요청 중에는 다시 누르지 못하게 한다(첫 인사가 두 번 쌓이는 것을 막음)
 async function selectFriend(id) {
@@ -1108,7 +1108,7 @@ async function loadCity() {
 }
 async function pickCity() {
   const v = await openModal(`<button type="button" class="m-x" data-value="cancel" aria-label="닫기">×</button>
-    <h2 class="m-title" id="mT">사는 곳 설정</h2>
+    <h2 class="m-title" id="mT">날씨 지역 설정</h2>
     <p class="m-desc">날씨와 미세먼지를 알려 줄 때 쓰는 기준 도시입니다. 친구 고향과는 상관없어요.</p>
     <div class="city-grid" role="group" aria-label="도시">${cfg.cities.map(c =>
       `<button type="button" data-value="city:${esc(c)}" aria-pressed="${c === myCity}" ${c === myCity ? "data-autofocus" : ""}>${esc(c)}</button>`).join("")}</div>`);
@@ -1304,6 +1304,12 @@ $("#form").addEventListener("submit", e => { e.preventDefault(); const v = $("#i
 $("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#form").requestSubmit(); } });
 const autosize = () => { const t = $("#input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; };
 $("#input").addEventListener("input", autosize);
+function expandQuestions(open) {
+  $("#suggest").classList.toggle("expanded", open);
+  $("#moreQuestions").setAttribute("aria-expanded", String(open));
+  $("#moreQuestions").textContent = open ? "접기" : "질문 더보기";
+}
+$("#moreQuestions").addEventListener("click", () => expandQuestions(!$("#suggest").classList.contains("expanded")));
 $("#suggest").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.disabled) send(b.textContent); });
 // 추천 질문 줄: 가려진 칩이 있는 쪽 끝만 흐리게 한다(스크롤바를 숨겼으므로 더 있다는 표시)
 function suggestFade() {
@@ -1436,7 +1442,7 @@ function remItem(r) {
   const pending = r.status === "pending";
   return `<li class="rem${pending ? "" : " done"}"><span class="cal" aria-hidden="true"><i></i><span>${ICON_CLOCK}</span></span>
     <div class="txt"><b>${esc(r.due_label)}</b><p>${esc(r.text)}</p></div><span class="st st-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span>
-    ${pending ? `<button type="button" class="btn small x" data-del-rem="${esc(r.id)}" aria-label="약속 취소: ${esc(r.text)}">취소</button>` : ""}</li>`;
+    ${pending ? `<button type="button" class="btn small x" data-del-rem="${esc(r.id)}" aria-label="약속 취소: ${esc(r.text)}">약속 취소</button>` : ""}</li>`;
 }
 let memBusy = false, memAgain = false;
 async function loadMemory() {
@@ -1447,13 +1453,14 @@ async function loadMemory() {
     $$(".memCount").forEach(el => el.textContent = mems.length || "");
     const pending = rems.filter(r => r.status === "pending");
     $("#scrapMem").innerHTML = mems.length ? mems.slice(0, 6).map(postit).join("")
-      : `<li class="empty">아직 기억한 것이 없어요. 대화하다 보면 이름, 취향, 일정 같은 것을 기억합니다.</li>`;
+      : `<li class="empty">아직 기억한 것이 없어요.</li>`;
     $("#scrapRem").innerHTML = pending.length ? pending.slice(0, 3).map(remItem).join("") : `<li class="empty">예정된 약속이 없어요.</li>`;
     $("#memList").innerHTML = mems.length ? mems.map(postit).join("")
       : `<li class="empty">아직 기억한 것이 없습니다. 대화하다 보면 이름, 취향, 일정 같은 것을 기억합니다.</li>`;
     $("#remList").innerHTML = rems.length ? rems.map(remItem).join("")
       : `<li class="empty">약속이 없습니다. "내일 아침 8시에 물 마시라고 알려 줘"처럼 말해 보세요.</li>`;
     $("#clearMem").disabled = !mems.length;
+    $("#clearMem").textContent = mems.length ? `기억 ${mems.length}개 모두 지우기` : "기억 모두 지우기";
   } catch (err) { console.error(err); }
   finally {
     memBusy = false;
@@ -1659,7 +1666,7 @@ document.addEventListener("keydown", e => {
   if (!cfg.show_turn_panel) {
     // production: 개발용 패널 메뉴, 탭, 입구를 모두 숨긴다
     document.body.classList.add("no-dev");
-    $$("[data-dev], .dev-entry, #panel").forEach(el => el.hidden = true);
+    $$("[data-dev], #panel").forEach(el => el.hidden = true);
   }
   $("#photoBtn").hidden = !cfg.ocr_enabled;
   try { await initAuth(); } catch (err) { console.error(err); toast("로그인을 시작하지 못했습니다. 잠시 뒤 새로고침해 주세요."); return; }
