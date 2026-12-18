@@ -15,7 +15,7 @@ from datetime import timedelta
 
 from app import memory, tracing, when
 from app.logs import log
-from app.persona import DEFAULT_CHARACTER, build_persona, clean_character
+from app.persona import DEFAULT_CHARACTER, PRESETS, build_persona, clean_character
 from app.router import choose
 from app.safety import CRISIS_REPLY, is_crisis
 from app.tools import TOOLS, Context, run_tool
@@ -37,8 +37,27 @@ def system_prompt(character, now, location, memories, summary, tool_lines=(), cl
 
 
 def reply_history(recent):
-    """답 생성에 넣을 최근 대화. 저장된 메시지(meta 포함)를 모델 메시지 형식으로 바꾼다."""
-    return [{"role": m["role"], "content": m["content"]} for m in recent]
+    """답 생성에 넣을 최근 대화. 저장된 메시지(meta 포함)를 모델 메시지 형식으로 바꾼다.
+
+    마지막으로 친구를 바꾼 지점보다 앞의 대화는 다른 친구가 한 말이다. 이것을 assistant 차례로 넣으면
+    모델이 자기가 한 말로 여겨 앞 친구의 말투를 이어 쓴다. 그래서 앞부분은 누가 한 말인지 적은 기록 하나로 묶어
+    내용만 참고하게 하고, 바꾼 뒤의 대화만 평소처럼 넣는다.
+    """
+    switches = [i for i, m in enumerate(recent) if (m.get("meta") or {}).get("action") == "switch"]
+    cut = switches[-1] if switches else 0
+    if cut == 0:
+        return [{"role": m["role"], "content": m["content"]} for m in recent]
+
+    speaker, lines = "이전 친구", []
+    for m in recent[:cut]:
+        meta = m.get("meta") or {}
+        if meta.get("action") == "switch":
+            screen = PRESETS.get(meta.get("character"), {}).get("screen", {})
+            speaker = f"{screen['name']}({screen['city']})" if screen else "이전 친구"
+        lines.append(f"{'사용자' if m['role'] == 'user' else speaker}: {m['content']}")
+    note = ("[친구를 바꾸기 전 대화]\n아래는 사용자가 다른 친구와 나눈 대화다. 그 친구의 말은 네가 한 말이 아니다. "
+            "사용자에 대한 내용만 참고하고, 그 친구의 말투나 사투리는 따라 하지 않는다.\n" + "\n".join(lines))
+    return [{"role": "system", "content": note}, *({"role": m["role"], "content": m["content"]} for m in recent[cut:])]
 
 
 def run_turn(message, uid, llm, store, show_panel):
