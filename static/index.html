@@ -856,6 +856,7 @@ document.addEventListener("error", e => {
 // 고향 특산물 스티커. 장식이지만 이름은 마우스를 올리면 보이게 title 로 둔다.
 // 보람은 지역 특산물 대신 제빵사 스티커를 사용한다.
 function stickerUrl(p) {
+  if (p.id === "gangwon") return "/static/characters/gangwon-sticker.webp?v=white-cup";
   return p.id === "jeolla" ? "/static/characters/jeolla-sticker.webp?v=salt-bread" : p.sticker;
 }
 function symbolSticker(p, cls) {
