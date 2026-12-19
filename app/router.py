@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from app import when
+from app import tracing, when
 from app.logs import log
 from app.tools import CITIES, TOOLS
 
@@ -23,6 +23,8 @@ KEYWORDS = {
 # "토요일 날씨 알려 줘"는 약속이 아니다. 약속은 "~라고 알려 줘", "잊지 않게", "리마인드"처럼 부탁하는 말이 있어야 한다.
 ASK_PATTERN = re.compile(r"(라고|으라고|하라고)\s*(꼭\s*)?(알려|말해)|잊지 않게|리마인드|깨워")
 CANCEL_WORDS = ["취소", "지워", "없던 걸로", "안 알려 줘도", "안 알려줘도"]
+# 모델이 고른 create_reminder 를 코드가 다시 확인할 때 쓴다. ASK_PATTERN 보다 넓게, 부탁하는 낱말이 하나라도 있는지만 본다.
+REQUEST_PATTERN = re.compile(r"알려|알림|리마인드|잊지 않게|잊지 말|깨워|말해\s*줘")
 LIST_PATTERN = re.compile(r"(약속|알림|리마인드).*(뭐|목록|있어|있지|있었|보여|확인)")
 
 
@@ -116,6 +118,7 @@ def model_choose(message, history, now, location, llm):
     recent = "\n".join(f"{m['role']}: {m['content']}" for m in history[-4:]) or "(없음)"
     user = (f"[지금] {now.isoformat()} ({when.WEEKDAYS[now.weekday()]}요일)\n[달력]\n{when.calendar_hint(now)}\n"
             f"[사용자 지역] {location}\n[최근 대화]\n{recent}\n\n[메시지]\n{message}")
+    tracing.update_current_input({"system": router_prompt(), "user": user})
     data = llm.complete_json(router_prompt(), user)
     tools = []
     for t in data.get("tools") or []:
@@ -131,6 +134,15 @@ def model_choose(message, history, now, location, llm):
                 t["args"][key], fixed = when.fix_year(t["args"][key], now)
                 if fixed:
                     result.guards.append(f"{t['name']} 의 {key} 연도가 지난 연도라 {now.year}년으로 고쳤습니다.")
+                # 안전장치: 메시지의 요일과 고른 날짜의 요일이 다르면 코드가 계산한 날짜로 고친다
+                t["args"][key], fixed = when.fix_weekday(t["args"][key], message, now)
+                if fixed:
+                    result.guards.append(f"{t['name']} 의 {key} 요일이 메시지와 달라 {t['args'][key][:10]}로 고쳤습니다.")
+
+    # 안전장치: 알려 달라는 부탁이 없는데 약속을 만들려 하면 뺀다. 지시문에 같은 규칙이 있어도 모델이 어길 때가 있다
+    if any(t["name"] == "create_reminder" for t in result.tools) and not REQUEST_PATTERN.search(message):
+        result.tools = [t for t in result.tools if t["name"] != "create_reminder"]
+        result.guards.append("알려 달라는 부탁이 없어 약속 저장을 뺐습니다.")
     return result
 
 

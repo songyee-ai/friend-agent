@@ -8,6 +8,8 @@ import json
 import re
 import time
 
+from app import tracing
+
 
 class OpenAICompatibleLLM:
     can_reason = True  # 도구 선택, 기억 정리를 모델에게 맡길 수 있다
@@ -25,18 +27,28 @@ class OpenAICompatibleLLM:
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             response_format={"type": "json_object"},
         )
+        self._usage(response.usage)
         return json.loads(response.choices[0].message.content)
 
     def complete_text(self, messages):
         response = self.client.chat.completions.create(model=self.model, messages=messages)
+        self._usage(response.usage)
         return response.choices[0].message.content.strip()
 
     def chat_stream(self, messages):
         """답을 만들어지는 대로 조금씩 돌려준다(스트리밍)."""
-        response = self.client.chat.completions.create(model=self.model, messages=messages, stream=True)
+        # include_usage: 스트리밍 마지막 조각에 토큰 수를 실어 보내 달라고 한다. 없으면 비용을 계산할 수 없다.
+        response = self.client.chat.completions.create(model=self.model, messages=messages, stream=True,
+                                                       stream_options={"include_usage": True})
         for event in response:
+            if event.usage:
+                self._usage(event.usage)
             if event.choices and event.choices[0].delta.content:
                 yield event.choices[0].delta.content
+
+    def _usage(self, usage):
+        if usage:
+            tracing.record_usage(self.model, usage.prompt_tokens, usage.completion_tokens)
 
 
 class ClaudeLLM:
@@ -79,7 +91,11 @@ class ClaudeLLM:
         return dict(model=self.model, max_tokens=self.MAX_TOKENS, system=system, messages=turns,
                     output_config=self.OUTPUT_CONFIG, betas=self.BETAS, fallbacks="default")
 
+    def _usage(self, response):
+        _claude_usage(self.model, response)
+
     def _text(self, response):
+        self._usage(response)
         if response.stop_reason == "refusal":
             return self.REFUSAL_NOTICE
         return "".join(block.text for block in response.content if block.type == "text").strip()
@@ -104,8 +120,16 @@ class ClaudeLLM:
             for text in stream.text_stream:
                 sent = True
                 yield text
-            if stream.get_final_message().stop_reason == "refusal" and not sent:
+            final = stream.get_final_message()
+            self._usage(final)
+            if final.stop_reason == "refusal" and not sent:
                 yield self.REFUSAL_NOTICE
+
+
+def _claude_usage(model, response):
+    usage = getattr(response, "usage", None)
+    if usage is not None:
+        tracing.record_usage(model, getattr(usage, "input_tokens", 0), getattr(usage, "output_tokens", 0))
 
 
 def parse_json_object(text):
@@ -151,9 +175,11 @@ class FakeLLM:
         return f"(가짜 응답) {body}"
 
     def complete_text(self, messages):
+        tracing.record_usage(self.model, 0, 0)
         return self._reply(messages)
 
     def chat_stream(self, messages):
+        tracing.record_usage(self.model, 0, 0)
         text = self._reply(messages)
         for i in range(0, len(text), 4):
             time.sleep(self.delay)
